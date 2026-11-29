@@ -1,5 +1,5 @@
 [submodule "recipes"]
 	path = recipes
-	url = https://github.com/ferdium/ferdium-recipes.git
+	url = https://github.com/bitthief/ferdium-recipes.git
 	ignore = all
 	branch = main
