@@ -1,0 +1,121 @@
+# Secret scanning of new commits (gitleaks, pinned version and checksum) and a report-only `pnpm audit` of the
+# production dependencies.
+#
+# gitleaks scans only the commits a push or pull request adds (the inherited history is upstream's) and a finding fails
+# the job; on sync/* pull requests (upstream's commits) and on a manual whole-history scan it only warns. Findings are
+# redacted in the log.
+
+name: Security checks
+
+on:
+  push:
+    branches: [develop]
+  pull_request:
+    branches: [develop]
+  schedule:
+    - cron: '7 6 * * 1' # Mondays 06:07 UTC (pnpm audit only)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-checks-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  gitleaks:
+    name: Secret scan (gitleaks)
+    if: ${{ github.event_name != 'schedule' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      # sha256 of gitleaks_8.30.1_linux_x64.tar.gz, from the release's gitleaks_8.30.1_checksums.txt
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install gitleaks
+        run: |
+          set -euo pipefail
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 5 \
+            --output "$RUNNER_TEMP/$archive" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$archive"
+          echo "$GITLEAKS_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check --strict -
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" version
+      - name: Scan
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          EXIT_CODE=1
+          case "$EVENT_NAME" in
+            pull_request)
+              LOG_OPTS="$PR_BASE..$PR_HEAD"
+              # Sync pull requests carry upstream's commits: report findings there, do not block.
+              case "$PR_HEAD_REF" in sync/*) EXIT_CODE=0 ;; esac ;;
+            push)
+              if [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ] \
+                 && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+                LOG_OPTS="$BEFORE..$GITHUB_SHA"
+              else
+                LOG_OPTS="-1 $GITHUB_SHA"
+              fi ;;
+            # Manual run: the whole history, report only (the inherited Franz/Ferdi history has known old findings).
+            *) LOG_OPTS="--all"; EXIT_CODE=0 ;;
+          esac
+          echo "Scanning: git log $LOG_OPTS (blocking: $([ "$EXIT_CODE" = 1 ] && echo yes || echo no))"
+          set +e
+          "$RUNNER_TEMP/gitleaks" git --no-banner --redact --verbose --exit-code 2 --log-opts="$LOG_OPTS" .
+          rc=$?
+          set -e
+          if [ "$rc" -eq 2 ]; then
+            echo "::warning::gitleaks found possible secrets in the scanned commits (redacted above)."
+            exit "$EXIT_CODE"
+          fi
+          exit "$rc"
+
+  pnpm-audit:
+    name: pnpm audit (production, high and above; report only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    continue-on-error: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Use Node.js specified in the '.nvmrc' file
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: '.nvmrc'
+      - name: Install pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - name: Audit
+        run: |
+          set +e
+          pnpm audit --prod --audit-level high > audit.txt 2>&1
+          rc=$?
+          {
+            echo '## pnpm audit --prod --audit-level high'
+            echo
+            echo '```'
+            tail -c 60000 audit.txt
+            echo '```'
+            echo
+            echo "Exit code: $rc (report only; this job never blocks)"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$rc" -ne 0 ]; then
+            echo "::warning::pnpm audit exited $rc: advisories at high or above, or the registry could not be reached. See the run summary."
+          fi
+          exit 0
