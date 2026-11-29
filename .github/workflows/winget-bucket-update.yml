@@ -1,8 +1,11 @@
 # This workflow will automatically submit a PR on winget-pkgs in order to update the package corresponding to the release published.
-# This can be run by hand by giving the type of release (which defaults to stable if neither '[beta]' or '[nightly]' are present in the invokation)
+# This can be run by hand by giving the type of release (which defaults to stable if neither '[beta]' or '[nightly]' are present in the invocation)
 # Note: This requires a personal gh token to be setup as a secret named 'FERDIUM_WINGET_PAT'
 # TODO: refactor the jobs process in order to do the parsing of the json only in one place.
 
+# Fork: upstream-only automation, guarded to ferdium/ferdium-app so it never runs in a fork (kept, not deleted, so
+# merges from upstream stay clean).
+# The fork's own winget manifests are built by fork-release.yml and attached to its releases (never submitted).
 name: Update Ferdium package on winget
 
 on:
@@ -14,6 +17,9 @@ on:
   release:
     types: [published]
 
+permissions:
+  contents: read
+
 env:
   REPO_URL: https://api.github.com/repos/ferdium/ferdium-app/releases
 
@@ -21,7 +27,8 @@ jobs:
   manual_winget_update:
     runs-on: windows-2022
     name: 'Manual winget update: ${{ github.event.inputs.message }}'
-    if: ${{ github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.repository == 'ferdium/ferdium-app' && github.event_name == 'workflow_dispatch' }}
+    timeout-minutes: 30
     steps:
       - name: 'Install winget'
         # cf https://github.com/actions/virtual-environments/issues/910#issuecomment-1009640391
@@ -96,7 +103,8 @@ jobs:
 
   winget_release:
     name: 'Update winget after publish: ${{ github.event.inputs.message }}'
-    if: ${{ github.event_name == 'release' }}
+    if: ${{ github.repository == 'ferdium/ferdium-app' && github.event_name == 'release' }}
+    timeout-minutes: 30
     runs-on: windows-2022
     steps:
       - name: Check release type

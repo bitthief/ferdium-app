@@ -1,1 +1,3 @@
-* @ferdium/reviewers
+# Fork: upstream's owner team (@ferdium/reviewers) belongs to the ferdium organisation and cannot review pull requests
+# in a fork, and CODEOWNERS has no repository condition, so the line is commented out instead of guarded.
+# * @ferdium/reviewers

@@ -1,3 +1,5 @@
+# Fork: upstream-only automation, guarded to ferdium/ferdium-app so it never runs in a fork (kept, not deleted, so
+# merges from upstream stay clean).
 name: Tag all repos
 
 on:
@@ -6,19 +8,24 @@ on:
   # Manual trigger from the UI
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   tag-repos:
+    if: ${{ github.repository == 'ferdium/ferdium-app' }}
     runs-on: macos-15
+    timeout-minutes: 15
     steps:
       - name: Checkout code along with submodules for the 'nightly' branch if the trigger event is 'release'
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         if: ${{ contains(github.event.release.tag_name, 'nightly') || (github.event_name == 'workflow_dispatch') }}
         with:
           ref: nightly
           submodules: recursive
           fetch-depth: 0 # Note: Needed to be able to pull the 'develop' branch as well for merging
       - name: Checkout code along with submodules for the 'release' branch if the trigger event is 'release'
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         if: ${{ !contains(github.event.release.tag_name, 'nightly') }}
         with:
           ref: release

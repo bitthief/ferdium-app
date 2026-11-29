@@ -1,15 +1,22 @@
+# Fork: upstream-only automation, guarded to ferdium/ferdium-app so it never runs in a fork (kept, not deleted, so
+# merges from upstream stay clean).
 name: Publish to Reddit
 
 on:
   release:
     types: [released]
 
+permissions:
+  contents: read
+
 jobs:
   test:
+    if: ${{ github.repository == 'ferdium/ferdium-app' }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - name: Release for Reddit
-        uses: bluwy/release-for-reddit-action@v2
+        uses: bluwy/release-for-reddit-action@b4ee0e0d64da893e0428912aac5cda675082bd85 # v2
         with:
           username: ${{ secrets.REDDIT_USERNAME }}
           password: ${{ secrets.REDDIT_PASSWORD }}

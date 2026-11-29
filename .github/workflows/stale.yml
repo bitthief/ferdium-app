@@ -1,3 +1,5 @@
+# Fork: upstream-only automation, guarded to ferdium/ferdium-app so it never runs in a fork (kept, not deleted, so
+# merges from upstream stay clean).
 name: Stale issues and pull requests
 
 on:
@@ -26,12 +28,13 @@ concurrency:
 jobs:
   stale:
     name: Process stale issues and pull requests
+    if: ${{ github.repository == 'ferdium/ferdium-app' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
 
     steps:
       - name: Mark stale issues and pull requests
-        uses: actions/stale@v11
+        uses: actions/stale@4391f3da665fdf50b6810c1a66712fb9ba21aa93 # v11.0.0
         with:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
 

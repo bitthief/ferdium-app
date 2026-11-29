@@ -1,3 +1,5 @@
+# Fork: upstream-only automation, guarded to ferdium/ferdium-app so it never runs in a fork (kept, not deleted, so
+# merges from upstream stay clean).
 name: Homebrew cask updates
 
 on:
@@ -15,9 +17,14 @@ on:
           - beta
           - stable
 
+permissions:
+  contents: read
+
 jobs:
   bump-casks:
+    if: ${{ github.repository == 'ferdium/ferdium-app' }}
     runs-on: macos-15
+    timeout-minutes: 30
 
     steps:
       - name: Trust Ferdium Homebrew tap
@@ -26,7 +33,7 @@ jobs:
           brew trust ferdium/ferdium
 
       - name: Publish nightly
-        uses: friesi23/action-homebrew-bump-cask@v2
+        uses: friesi23/action-homebrew-bump-cask@9718c52b4a7cf7e4e9b96a3f8a500e2cae4da351 # v2.2
         if: ${{ (github.event_name == 'release' && contains(github.event.release.tag_name, 'nightly')) || (github.event_name == 'workflow_dispatch' && inputs.channel == 'nightly') }}
         with:
           # Required, custom GitHub access token with only the 'public_repo' scope enabled
@@ -39,7 +46,7 @@ jobs:
           dryrun: false
 
       - name: Publish beta
-        uses: friesi23/action-homebrew-bump-cask@v2
+        uses: friesi23/action-homebrew-bump-cask@9718c52b4a7cf7e4e9b96a3f8a500e2cae4da351 # v2.2
         if: ${{ (github.event_name == 'release' && contains(github.event.release.tag_name, 'beta')) || (github.event_name == 'workflow_dispatch' && inputs.channel == 'beta') }}
         with:
           # Required, custom GitHub access token with only the 'public_repo' scope enabled
@@ -52,7 +59,7 @@ jobs:
           dryrun: false
 
       - name: Publish release
-        uses: friesi23/action-homebrew-bump-cask@v2
+        uses: friesi23/action-homebrew-bump-cask@9718c52b4a7cf7e4e9b96a3f8a500e2cae4da351 # v2.2
         if: ${{ (github.event_name == 'release' && !contains(github.event.release.tag_name, 'nightly') && !contains(github.event.release.tag_name, 'beta')) || (github.event_name == 'workflow_dispatch' && inputs.channel == 'stable') }}
         with:
           # Required, custom GitHub access token with only the 'public_repo' scope enabled
