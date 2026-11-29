@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
+# Template filled by packaging/scripts/New-ReleasePackages.ps1; attached to the GitHub Release, never submitted to winget-pkgs.
+PackageIdentifier: __WINGET_ID__
+PackageVersion: __VERSION__
+PackageLocale: en-US
+Publisher: __OWNER__
+PublisherUrl: https://github.com/__OWNER__
+PackageName: __PRODUCT_NAME__
+PackageUrl: https://github.com/__OWNER__/__REPO__
+License: Apache-2.0
+LicenseUrl: https://github.com/__OWNER__/__REPO__/blob/__TAG__/LICENSE.md
+ShortDescription: Messaging services in one desktop app (a fork of Ferdium).
+Description: __PRODUCT_NAME__ __VERSION__, built from https://github.com/__OWNER__/__REPO__ at tag __TAG__. Unsigned installer; verify it against the release's SHA256SUMS and build-provenance attestation.
+ReleaseNotesUrl: https://github.com/__OWNER__/__REPO__/releases/tag/__TAG__
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0

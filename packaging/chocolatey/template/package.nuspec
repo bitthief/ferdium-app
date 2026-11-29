@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Template: packaging/scripts/New-ReleasePackages.ps1 fills the double-underscore placeholders from the release workflow's
+  variables and renames this file to <APP_ID>.nuspec before 'choco pack'. Not for the public chocolatey gallery.
+-->
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>__APP_ID__</id>
+    <version>__VERSION__</version>
+    <title>__PRODUCT_NAME__</title>
+    <authors>Ferdium contributors; fork maintained by __OWNER__</authors>
+    <owners>__OWNER__</owners>
+    <projectUrl>https://github.com/__OWNER__/__REPO__</projectUrl>
+    <projectSourceUrl>https://github.com/__OWNER__/__REPO__</projectSourceUrl>
+    <packageSourceUrl>https://github.com/__OWNER__/__REPO__/tree/__TAG__/packaging/chocolatey</packageSourceUrl>
+    <docsUrl>https://github.com/__OWNER__/__REPO__/blob/__TAG__/FORK.md</docsUrl>
+    <bugTrackerUrl>https://github.com/__OWNER__/__REPO__/issues</bugTrackerUrl>
+    <releaseNotes>https://github.com/__OWNER__/__REPO__/releases/tag/__TAG__</releaseNotes>
+    <licenseUrl>https://github.com/__OWNER__/__REPO__/blob/__TAG__/LICENSE.md</licenseUrl>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <tags>__APP_ID__ ferdium messaging chat electron</tags>
+    <summary>Messaging services in one desktop app (a fork of Ferdium).</summary>
+    <description>__PRODUCT_NAME__ __VERSION__, built from https://github.com/__OWNER__/__REPO__ at tag __TAG__. A fork of Ferdium (itself a fork of Ferdi and Franz), Apache-2.0. The package downloads the release's unsigned NSIS installer (x64) and checks its SHA-256 before running it; the package parameter /InstallerPath:&lt;file&gt; installs from a local copy of the same file instead.</description>
+  </metadata>
+  <files>
+    <file src="tools\**" target="tools" />
+  </files>
+</package>

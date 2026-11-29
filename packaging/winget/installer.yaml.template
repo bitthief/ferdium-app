@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
+# Template filled by packaging/scripts/New-ReleasePackages.ps1; attached to the GitHub Release, never submitted to winget-pkgs.
+PackageIdentifier: __WINGET_ID__
+PackageVersion: __VERSION__
+InstallerLocale: en-US
+InstallerType: nullsoft
+Scope: user
+InstallModes:
+  - interactive
+  - silent
+  - silentWithProgress
+InstallerSwitches:
+  Custom: /currentuser
+UpgradeBehavior: install
+ReleaseDate: __RELEASE_DATE__
+Installers:
+  - Architecture: x64
+    InstallerUrl: __URL64__
+    InstallerSha256: __SHA256_X64__
+  # __ARM64_INSTALLER__ (replaced by the arm64 entry when the release has an arm64 installer, else removed)
+ManifestType: installer
+ManifestVersion: 1.6.0

@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.version.1.6.0.schema.json
+# Template filled by packaging/scripts/New-ReleasePackages.ps1; attached to the GitHub Release, never submitted to winget-pkgs.
+PackageIdentifier: __WINGET_ID__
+PackageVersion: __VERSION__
+DefaultLocale: en-US
+ManifestType: version
+ManifestVersion: 1.6.0
