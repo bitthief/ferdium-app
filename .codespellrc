@@ -6,4 +6,4 @@ check-hidden = true
 # Python style regex. \b is a match at a word boundary
 ignore-regex = \b(Manuel|Sie diesen|Sie den|l'authentification)\b
 # Case insensitive comma separated list of words to ignore
-# ignore-words-list =
+ignore-words-list = afterall
