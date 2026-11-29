@@ -862,8 +862,21 @@ ipcMain.on('stop-find-in-page', (e, action) => {
   e.returnValue = null;
 });
 
+// A session's spellchecker loads its Hunspell dictionaries (downloaded from
+// Google's CDN on Windows and Linux) whatever a page's `spellcheck` preference
+// says, so it follows the app setting. The setting needs a restart anyway.
+const isSpellcheckingEnabled = Boolean(
+  retrieveSettingValue(
+    'enableSpellchecking',
+    DEFAULT_APP_SETTINGS.enableSpellchecking,
+  ),
+);
+app.on('session-created', createdSession => {
+  createdSession.setSpellCheckerEnabled(isSpellcheckingEnabled);
+});
+
 ipcMain.on('set-spellchecker-locales', (_e, { locale, serviceId }) => {
-  if (serviceId === undefined) {
+  if (serviceId === undefined || !isSpellcheckingEnabled) {
     return;
   }
 

@@ -3,7 +3,7 @@
 import ms from 'ms';
 import { defineMessages } from 'react-intl';
 
-import { shiftKey } from './environment';
+import { isMac, shiftKey } from './environment';
 import { PROTOCOL_SCHEME } from './fork-identity';
 
 export const DEFAULT_ACCENT_COLOR = '#7367F0';
@@ -593,7 +593,10 @@ export const DEFAULT_APP_SETTINGS = {
   showServiceName: false,
   showMessageBadgeWhenMuted: true,
   showDragArea: false,
-  enableSpellchecking: true,
+  // Off by default except on macOS: on Windows and Linux Chromium downloads the
+  // Hunspell dictionaries from Google's CDN as soon as spellchecking is on.
+  // macOS uses the system spellchecker and downloads nothing.
+  enableSpellchecking: isMac,
   enableTranslator: false,
   spellcheckerLanguage: 'en-us',
   darkMode: false,
