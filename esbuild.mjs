@@ -40,6 +40,14 @@ const staticAssets = () => [
       to: ['./recipes'],
     },
   }),
+  // Recipe icons, so that the app shows them without fetching them from a CDN
+  // (recipes/icons/<id>/icon.svg, see src/helpers/bundled-recipes-helpers.ts)
+  copy({
+    assets: {
+      from: ['./recipes/recipes/**/icon.svg'],
+      to: ['./recipes/icons'],
+    },
+  }),
   copy({
     assets: {
       from: ['./src/**/*.json'],
