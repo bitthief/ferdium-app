@@ -43,6 +43,7 @@ import handleDeepLink, { getDeepLinkFromArgs } from './electron/deepLinking';
 import './electron/exception';
 // eslint-disable-next-line import/no-cycle
 import ipcApi from './electron/ipc-api';
+import { installPermissionHandlers } from './electron/permissionHandlers';
 import { popupWindowOptions } from './electron/popupWindowOptions';
 import isPositionValid from './electron/windowUtils';
 import { mainIpcHandler as basicAuthHandler } from './features/basicAuth';
@@ -297,57 +298,9 @@ const createWindow = () => {
     if (contents.getType() === 'webview') {
       enableWebContents(contents);
 
-      // Set permission handlers on service webview sessions.
-      // setPermissionRequestHandler allows safe permissions and denies unknown ones.
-      // setPermissionCheckHandler additionally allows hid/serial/usb feature detection
-      // (actual device access is gated by select-hid-device/select-usb-device events).
-      const ses = contents.session;
-      if (!(ses as any)._permissionHandlersSet) {
-        (ses as any)._permissionHandlersSet = true;
-
-        ses.setPermissionRequestHandler((webContents, permission, callback) => {
-          const allowedPermissions = [
-            'media',
-            'notifications',
-            'fullscreen',
-            'pointerLock',
-            'display-capture',
-            'idle-detection',
-            'clipboard-read',
-            'clipboard-sanitized-write',
-            'speaker-selection',
-          ];
-
-          if (allowedPermissions.includes(permission)) {
-            callback(true);
-            return;
-          }
-
-          debug(
-            `Denied permission request: ${permission} from ${webContents?.getURL()}`,
-          );
-          callback(false);
-        });
-
-        ses.setPermissionCheckHandler((_webContents, permission) => {
-          const allowedChecks = [
-            'media',
-            'notifications',
-            'fullscreen',
-            'pointerLock',
-            'display-capture',
-            'idle-detection',
-            'clipboard-read',
-            'clipboard-sanitized-write',
-            'hid',
-            'serial',
-            'usb',
-            'speaker-selection',
-          ];
-
-          return allowedChecks.includes(permission);
-        });
-      }
+      // Permission handlers on service webview sessions (once per session):
+      // see src/electron/permissions.ts for what is allowed, asked or denied.
+      installPermissionHandlers(contents.session, () => mainWindow);
 
       contents.setWindowOpenHandler(({ url, disposition, features }) => {
         // window.open() calls that ask for a window (a target name or window
@@ -764,6 +717,7 @@ ipcMain.on('feature-basic-auth-credentials', (_e, { user, password }) => {
 
 ipcMain.on('open-browser-window', (_e, { url, serviceId }) => {
   const serviceSession = session.fromPartition(`persist:service-${serviceId}`);
+  installPermissionHandlers(serviceSession, () => mainWindow);
   const child = new BrowserWindow({
     parent: mainWindow,
     fullscreenable: false,
