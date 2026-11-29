@@ -45,6 +45,12 @@ import './electron/exception';
 import ipcApi from './electron/ipc-api';
 import { installPermissionHandlers } from './electron/permissionHandlers';
 import { popupWindowOptions } from './electron/popupWindowOptions';
+import {
+  hardenWebviewAttach,
+  isAllowedMainWindowNavigation,
+  isAllowedPopupUrl,
+  isBlockedServiceNavigation,
+} from './electron/webviewGuards';
 import isPositionValid from './electron/windowUtils';
 import { mainIpcHandler as basicAuthHandler } from './features/basicAuth';
 import DBus from './lib/DBus';
@@ -55,7 +61,7 @@ import { appId } from './package.json';
 import { asarPath } from './helpers/asar-helpers';
 import { checkIfCertIsPresent } from './helpers/certs-helpers';
 import { translateTo } from './helpers/translation-helpers';
-import { openExternalUrl } from './helpers/url-helpers';
+import { isValidExternalURL, openExternalUrl } from './helpers/url-helpers';
 import userAgent from './helpers/userAgent-helpers';
 import generatedTranslations from './i18n/translations';
 import { darkThemeGrayDarkest } from './themes/legacy';
@@ -287,16 +293,64 @@ const createWindow = () => {
     ...(isLinux ? linuxMainWindowConf : {}),
   });
 
+  // @electron/remote is enabled for the main window and the service webviews
+  // (whose recipe preload uses it), not for every window: popups, the process
+  // manager and the WebAuthn dialog do not use it.
   enableWebContents(mainWindow.webContents);
   mainWindow.webContents.setWebRTCIPHandlingPolicy(webRTCIPHandlingPolicy);
 
-  app.on('browser-window-created', (_, window) => {
-    enableWebContents(window.webContents);
+  // Every <webview> is checked before it attaches: it must use one of the
+  // app's own preload scripts and a web page as src, and the web preferences
+  // no recipe needs relaxed are forced (see src/electron/webviewGuards.ts).
+  mainWindow.webContents.on(
+    'will-attach-webview',
+    (event, webPreferences, params) => {
+      const decision = hardenWebviewAttach(
+        webPreferences as Record<string, any>,
+        params,
+        {
+          appDirectory: __dirname,
+          allowDisableWebSecurity: Boolean(
+            retrieveSettingValue(
+              'allowRecipesToDisableWebSecurity',
+              DEFAULT_APP_SETTINGS.allowRecipesToDisableWebSecurity,
+            ),
+          ),
+        },
+      );
+      if (!decision.allow) {
+        console.error(
+          'Refused to attach a webview:',
+          decision.reason,
+          params.src,
+        );
+        event.preventDefault();
+      }
+    },
+  );
+
+  // The main window has Node: it must never leave the app's own files.
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (isAllowedMainWindowNavigation(url, __dirname)) {
+      return;
+    }
+    event.preventDefault();
+    debug('Blocked main window navigation to', url);
+    if (isValidExternalURL(url) && /^https?:/i.test(url)) {
+      openExternalUrl(url);
+    }
   });
 
   app.on('web-contents-created', (_e, contents) => {
     if (contents.getType() === 'webview') {
       enableWebContents(contents);
+
+      contents.on('will-frame-navigate', details => {
+        if (isBlockedServiceNavigation(details.url)) {
+          debug('Blocked service navigation to', details.url);
+          details.preventDefault();
+        }
+      });
 
       // Permission handlers on service webview sessions (once per session):
       // see src/electron/permissions.ts for what is allowed, asked or denied.
@@ -317,7 +371,7 @@ const createWindow = () => {
         // through Electron options in the features string (Slack asks for
         // `show=no,alwaysOnTop=yes,...`, which would leave the huddle window
         // invisible).
-        if (disposition === 'new-window') {
+        if (disposition === 'new-window' && isAllowedPopupUrl(url)) {
           return {
             action: 'allow',
             outlivesOpener: false,
@@ -345,7 +399,6 @@ const createWindow = () => {
       });
 
       contents.on('did-create-window', child => {
-        enableWebContents(child.webContents);
         child.webContents.setWebRTCIPHandlingPolicy(webRTCIPHandlingPolicy);
       });
       // Handle will download event from main process (prevent download dialog)
@@ -725,7 +778,6 @@ ipcMain.on('open-browser-window', (_e, { url, serviceId }) => {
       session: serviceSession,
     },
   });
-  enableWebContents(child.webContents);
   child.webContents.setWebRTCIPHandlingPolicy(webRTCIPHandlingPolicy);
   child.show();
   child.loadURL(url);
