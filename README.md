@@ -11,6 +11,11 @@
 
 # Ferdium
 
+> **About this fork:** this repository ([bitthief/ferdium-app](https://github.com/bitthief/ferdium-app)) is a privacy-first, lean
+> build of [Ferdium](https://github.com/ferdium/ferdium-app), maintained by bitthief; updates come from this fork's GitHub releases.
+> All credit for Ferdium goes to its contributors, listed below. The fork's name, appId, protocol and repository live in
+> `src/fork-identity-data.json`.
+
 [![Builds](https://github.com/ferdium/ferdium-app/actions/workflows/builds.yml/badge.svg)](https://github.com/ferdium/ferdium-app/actions/workflows/builds.yml)
 [![Crowdin](https://badges.crowdin.net/ferdium-app/localized.svg)](https://crowdin.com/project/ferdium-app)
 

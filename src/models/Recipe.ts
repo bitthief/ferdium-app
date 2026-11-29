@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { pathExistsSync } from 'fs-extra';
 import semver from 'semver';
 import { DEFAULT_SERVICE_SETTINGS } from '../config';
+import { localRecipeIconUrl } from '../helpers/bundled-recipes-helpers';
 import { ifUndefined } from '../jsUtils';
 
 interface RecipeData {
@@ -139,7 +140,10 @@ export default class Recipe implements IRecipe {
     // from the recipe
     this.id = ifUndefined<string>(data.id, this.id);
     this.name = ifUndefined<string>(data.name, this.name);
-    this.defaultIcon = ifUndefined<string>(data.defaultIcon, this.defaultIcon);
+    // Show the icon bundled with the app instead of loading it from a CDN
+    this.defaultIcon = localRecipeIconUrl(
+      ifUndefined<string>(data.defaultIcon, this.defaultIcon),
+    );
     this.version = ifUndefined<string>(data.version, this.version);
     this.aliases = ifUndefined<string[]>(data.aliases, this.aliases);
     this.serviceURL = ifUndefined<string>(

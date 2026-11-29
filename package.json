@@ -6,11 +6,17 @@
   "version": "7.2.4-nightly.4",
   "description": "Messaging app for WhatsApp, Slack, Telegram, Hangouts and many many more.",
   "author": "Ferdium Contributors <hello@ferdium.org> (https://ferdium.org/)",
+  "maintainers": [
+    {
+      "name": "bitthief",
+      "url": "https://github.com/bitthief"
+    }
+  ],
   "license": "Apache-2.0",
   "copyright": "org.ferdium",
   "main": "index.js",
-  "homepage": "https://github.com/ferdium/ferdium-app",
-  "repository": "https://github.com/ferdium/ferdium-app.git",
+  "homepage": "https://github.com/bitthief/ferdium-app",
+  "repository": "https://github.com/bitthief/ferdium-app.git",
   "private": true,
   "engines": {
     "node": "24.22.1",
@@ -68,7 +74,6 @@
     "@mui/icons-material": "5.16.7",
     "@mui/material": "5.16.7",
     "@octokit/core": "5.1.0",
-    "@sentry/electron": "4.14.0",
     "@superwf/mobx-react-router": "7.4.0",
     "@syed_umair/electron-process-manager": "1.1.0",
     "auto-launch": "5.0.6",

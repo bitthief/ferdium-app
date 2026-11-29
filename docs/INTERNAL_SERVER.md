@@ -15,9 +15,9 @@ Internal Ferdium Server used for storing settings/preferences without logging in
 
 ## Configuration
 `ferdium-internal-server's` configuration is saved inside the `env.ini` file. Besides AdonisJS's settings, `ferdium-internal-server` has the following custom settings:
-- `CONNECT_WITH_FRANZ` (`true` or `false`, default: `true`): Whether to enable connections to the Franz server. By enabling this option, `ferdium-internal-server` can:
-  - Show the full Franz/Ferdi recipe library instead of only custom recipes
-  - Import Franz/Ferdi accounts
+- `CONNECT_WITH_FRANZ`: no longer read. The recipe library (list, search, popular, downloads) is served only from the copy bundled
+  with the app (`recipes/all.json` and `recipes/<id>.tar.gz`) plus custom recipes; nothing is fetched from a remote recipe server.
+  Importing a Franz/Ferdi account (below) still contacts the server you enter on the import page.
 
 ## Exporting backups
 Since the `ferdium-internal-server` runs a local server, there's no automatic syncing of settings possible. You can backup your settings, by clicking on `Help > Import/Export Configuration Data` which will open the running server page in your browser. Choose the option to export and save the generated file.

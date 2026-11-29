@@ -40,6 +40,14 @@ const staticAssets = () => [
       to: ['./recipes'],
     },
   }),
+  // Recipe icons, so that the app shows them without fetching them from a CDN
+  // (recipes/icons/<id>/icon.svg, see src/helpers/bundled-recipes-helpers.ts)
+  copy({
+    assets: {
+      from: ['./recipes/recipes/**/icon.svg'],
+      to: ['./recipes/icons'],
+    },
+  }),
   copy({
     assets: {
       from: ['./src/**/*.json'],
@@ -64,7 +72,22 @@ const copyManualAssets = () => {
   if (!fs.existsSync(outDir)) {
     fs.mkdirSync(outDir);
   }
-  fs.copyFileSync('package.json', `${outDir}/package.json`);
+  // The app's package.json carries the fork identity (src/fork-identity-data.json)
+  const pkg = fsPkg.readJsonSync('package.json');
+  const identity = fsPkg.readJsonSync('src/fork-identity-data.json');
+  const repositoryUrl = `https://github.com/${identity.repository.owner}/${identity.repository.name}`;
+  fsPkg.outputJsonSync(
+    `${outDir}/package.json`,
+    {
+      ...pkg,
+      productName: identity.productName,
+      desktopName: identity.desktopName,
+      appId: identity.appId,
+      homepage: repositoryUrl,
+      repository: `${repositoryUrl}.git`,
+    },
+    { spaces: 2 },
+  );
   fs.copyFileSync('electron-builder.npmrc', `${outDir}/.npmrc`);
 
   const buildInfoData = {

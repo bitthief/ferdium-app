@@ -8,6 +8,7 @@ import {
 } from 'react-intl';
 import type { StoresProps } from '../../@types/ferdium-components.types';
 import { serverName } from '../../api/apiBase';
+import { LOCAL_SERVER } from '../../config';
 import shuffleArray from '../../helpers/array-helpers';
 import serverlessLogin from '../../helpers/serverless-helpers';
 import type RecipePreview from '../../models/RecipePreview';
@@ -58,6 +59,11 @@ class Welcome extends Component<IProps> {
     serverNameParse =
       serverNameParse === 'Custom' ? 'a Custom' : serverNameParse;
 
+    // The local server (no account) is the default: offer it first and only
+    // show sign-up and login once the user has picked a remote server.
+    const isLocalServer =
+      window['ferdium'].stores.settings.all.app.server === LOCAL_SERVER;
+
     return (
       <div className="welcome">
         <div className="welcome__content">
@@ -71,12 +77,26 @@ class Welcome extends Component<IProps> {
           <H1>Ferdium</H1>
         </div>
         <div className="welcome__buttons">
-          <Link to={signupRoute} className="button button__inverted">
-            {intl.formatMessage(messages.signupButton)}
-          </Link>
-          <Link to={loginRoute} className="button">
-            {intl.formatMessage(messages.loginButton)}
-          </Link>
+          {isLocalServer && (
+            <button
+              type="button"
+              className="button button__inverted"
+              onClick={() => serverlessLogin(this.props.actions)}
+              onKeyDown={noop}
+            >
+              {intl.formatMessage(messages.serverless)}
+            </button>
+          )}
+          {!isLocalServer && (
+            <>
+              <Link to={signupRoute} className="button button__inverted">
+                {intl.formatMessage(messages.signupButton)}
+              </Link>
+              <Link to={loginRoute} className="button">
+                {intl.formatMessage(messages.loginButton)}
+              </Link>
+            </>
+          )}
           <div className="welcome__text__change-server">
             <span>
               {intl.formatMessage(messages.changeServerMessage, {
@@ -87,18 +107,26 @@ class Welcome extends Component<IProps> {
               <span>{intl.formatMessage(messages.changeServer)}</span>
             </Link>
           </div>
-          <hr
-            className="settings__hr-sections"
-            style={{ marginTop: 24, marginBottom: 24, borderStyle: 'solid' }}
-          />
-          <button
-            type="button"
-            className="button"
-            onClick={() => serverlessLogin(this.props.actions)}
-            onKeyDown={noop}
-          >
-            {intl.formatMessage(messages.serverless)}
-          </button>
+          {!isLocalServer && (
+            <>
+              <hr
+                className="settings__hr-sections"
+                style={{
+                  marginTop: 24,
+                  marginBottom: 24,
+                  borderStyle: 'solid',
+                }}
+              />
+              <button
+                type="button"
+                className="button"
+                onClick={() => serverlessLogin(this.props.actions)}
+                onKeyDown={noop}
+              >
+                {intl.formatMessage(messages.serverless)}
+              </button>
+            </>
+          )}
         </div>
         <div className="welcome__featured-services">
           {recipes.map(recipe => (

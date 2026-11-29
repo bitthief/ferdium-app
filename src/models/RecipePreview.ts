@@ -1,3 +1,5 @@
+import { localRecipeIconUrl } from '../helpers/bundled-recipes-helpers';
+
 export interface IRecipePreview {
   id: string;
   name: string;
@@ -37,5 +39,10 @@ export default class RecipePreview {
     }
 
     Object.assign(this, data);
+
+    // Show the icon bundled with the app instead of loading it from a CDN
+    if (this.icons?.svg) {
+      this.icons = { svg: localRecipeIconUrl(this.icons.svg) };
+    }
   }
 }

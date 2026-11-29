@@ -36,6 +36,7 @@ import {
   userDataPath,
   userDataRecipesPath,
 } from './environment-remote';
+import { APP_ID } from './fork-identity';
 import { ifUndefined } from './jsUtils';
 
 import Settings from './electron/Settings';
@@ -48,8 +49,6 @@ import isPositionValid from './electron/windowUtils';
 import { mainIpcHandler as basicAuthHandler } from './features/basicAuth';
 import DBus from './lib/DBus';
 import TrayIcon from './lib/Tray';
-// @ts-expect-error Cannot find module './package.json' or its corresponding type declarations.
-import { appId } from './package.json';
 
 import { asarPath } from './helpers/asar-helpers';
 import { checkIfCertIsPresent } from './helpers/certs-helpers';
@@ -96,7 +95,7 @@ ensureFileSync(userDataPath('window-state.json'));
 
 // Set App ID for Windows
 if (isWindows) {
-  app.setAppUserModelId(appId);
+  app.setAppUserModelId(APP_ID);
 }
 
 // Initialize Settings
@@ -140,12 +139,6 @@ const normalizeAppSettings = (): void => {
 };
 
 normalizeAppSettings();
-
-// TODO: Commenting out sentry to fix https://github.com/ferdium/ferdium-app/issues/814
-// if (retrieveSettingValue('sentry', DEFAULT_APP_SETTINGS.sentry)) {
-//   // eslint-disable-next-line global-require
-//   require('./sentry');
-// }
 
 const liftSingleInstanceLock = retrieveSettingValue(
   'liftSingleInstanceLock',
@@ -869,8 +862,21 @@ ipcMain.on('stop-find-in-page', (e, action) => {
   e.returnValue = null;
 });
 
+// A session's spellchecker loads its Hunspell dictionaries (downloaded from
+// Google's CDN on Windows and Linux) whatever a page's `spellcheck` preference
+// says, so it follows the app setting. The setting needs a restart anyway.
+const isSpellcheckingEnabled = Boolean(
+  retrieveSettingValue(
+    'enableSpellchecking',
+    DEFAULT_APP_SETTINGS.enableSpellchecking,
+  ),
+);
+app.on('session-created', createdSession => {
+  createdSession.setSpellCheckerEnabled(isSpellcheckingEnabled);
+});
+
 ipcMain.on('set-spellchecker-locales', (_e, { locale, serviceId }) => {
-  if (serviceId === undefined) {
+  if (serviceId === undefined || !isSpellcheckingEnabled) {
     return;
   }
 
