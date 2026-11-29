@@ -17,11 +17,7 @@ import type { StoresProps } from '../@types/ferdium-components.types';
 import { importExportURL, serverBase, serverName } from '../api/apiBase';
 // @ts-expect-error Cannot find module '../buildInfo.json' or its corresponding type declarations.
 import { gitBranch, gitHashShort, timestamp } from '../buildInfo.json';
-import {
-  CUSTOM_WEBSITE_RECIPE_ID,
-  DEFAULT_SHORTCUTS,
-  LIVE_API_FERDIUM_WEBSITE,
-} from '../config';
+import { CUSTOM_WEBSITE_RECIPE_ID, DEFAULT_SHORTCUTS } from '../config';
 import {
   addNewServiceShortcutKey,
   altKey,
@@ -47,6 +43,15 @@ import { ferdiumVersion } from '../environment-remote';
 import { todoActions } from '../features/todos/actions';
 import workspaceActions from '../features/workspaces/actions';
 import { workspaceStore } from '../features/workspaces/index';
+import {
+  HOMEPAGE_URL,
+  ISSUES_URL,
+  MAINTAINER,
+  PRODUCT_NAME,
+  REPOSITORY_URL,
+  UPSTREAM_NAME,
+  UPSTREAM_URL,
+} from '../fork-identity';
 import { writeTextToClipboard } from '../helpers/clipboard-helpers';
 import { onAuthGoToReleaseNotes } from '../helpers/update-helpers';
 import { openExternalUrl } from '../helpers/url-helpers';
@@ -634,7 +639,7 @@ function titleBarTemplateFactory(
         {
           label: intl.formatMessage(menuItems.learnMore),
           click() {
-            openExternalUrl(LIVE_API_FERDIUM_WEBSITE, true);
+            openExternalUrl(HOMEPAGE_URL, true);
           },
         },
         {
@@ -656,7 +661,7 @@ function titleBarTemplateFactory(
         {
           label: intl.formatMessage(menuItems.support),
           click() {
-            openExternalUrl(`${LIVE_API_FERDIUM_WEBSITE}/contact`, true);
+            openExternalUrl(ISSUES_URL, true);
           },
         },
         {
@@ -975,6 +980,8 @@ class FranzMenu implements StoresProps {
       `Build date: ${new Date(Number(timestamp))}`,
       `Git SHA: ${gitHashShort}`,
       `Git branch: ${gitBranch}`,
+      `Source: ${REPOSITORY_URL}`,
+      `A fork of ${UPSTREAM_NAME} (${UPSTREAM_URL}), maintained by ${MAINTAINER}`,
     ].join('\n');
 
     const about = {
@@ -983,8 +990,8 @@ class FranzMenu implements StoresProps {
         dialog
           .showMessageBox({
             type: 'info',
-            title: 'Ferdium',
-            message: 'Ferdium',
+            title: PRODUCT_NAME,
+            message: PRODUCT_NAME,
             detail: aboutAppDetails,
             buttons: [
               intl.formatMessage(menuItems.ok),

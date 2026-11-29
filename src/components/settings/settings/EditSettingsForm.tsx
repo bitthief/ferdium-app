@@ -15,7 +15,6 @@ import {
   DEFAULT_ACCENT_COLOR,
   DEFAULT_APP_SETTINGS,
   FERDIUM_TRANSLATION,
-  GITHUB_FERDIUM_URL,
   GITHUB_FRANZ_URL,
   SPLIT_COLUMNS_MAX,
   SPLIT_COLUMNS_MIN,
@@ -33,6 +32,14 @@ import {
   userDataPath,
   userDataRecipesPath,
 } from '../../../environment-remote';
+import {
+  LICENSE_URL,
+  MAINTAINER,
+  PRODUCT_NAME,
+  REPOSITORY_URL,
+  UPSTREAM_NAME,
+  UPSTREAM_URL,
+} from '../../../fork-identity';
 import { updateVersionParse } from '../../../helpers/update-helpers';
 import { openExternalUrl, openPath } from '../../../helpers/url-helpers';
 import globalMessages from '../../../i18n/globalMessages';
@@ -1417,7 +1424,15 @@ class EditSettingsForm extends Component<IProps, IState> {
                   </>
                 )}
                 <p className="settings__message">
-                  <Icon icon={mdiGithub} /> Ferdium is based on{' '}
+                  <Icon icon={mdiGithub} /> {PRODUCT_NAME} is a fork of{' '}
+                  <a href={UPSTREAM_URL} target="_blank" rel="noreferrer">
+                    {UPSTREAM_NAME}
+                  </a>{' '}
+                  maintained by{' '}
+                  <a href={REPOSITORY_URL} target="_blank" rel="noreferrer">
+                    {MAINTAINER}
+                  </a>
+                  . {UPSTREAM_NAME} is based on{' '}
                   <a
                     href={`${GITHUB_FRANZ_URL}/franz`}
                     target="_blank"
@@ -1426,11 +1441,7 @@ class EditSettingsForm extends Component<IProps, IState> {
                     Franz
                   </a>
                   , a project published under the{' '}
-                  <a
-                    href={`${GITHUB_FERDIUM_URL}/ferdium-app/blob/master/LICENSE.md`}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
+                  <a href={LICENSE_URL} target="_blank" rel="noreferrer">
                     Apache-2.0 License
                   </a>
                 </p>

@@ -10,9 +10,9 @@ import {
 } from 'react';
 import { type WrappedComponentProps, injectIntl } from 'react-intl';
 import { serverName } from '../../api/apiBase';
-import { GITHUB_FERDIUM_URL } from '../../config';
 import { isSnap, isWindows } from '../../environment';
 import { Component as PublishDebugInfo } from '../../features/publishDebugInfo';
+import { REPOSITORY_URL } from '../../fork-identity';
 import { updateVersionParse } from '../../helpers/update-helpers';
 import globalMessages from '../../i18n/globalMessages';
 import AppUpdateInfoBar from '../AppUpdateInfoBar';
@@ -113,11 +113,7 @@ class AuthLayout extends Component<IProps, IState> {
             {cloneElement(children, { error })}
           </div>
           {/* </div> */}
-          <Link
-            to={`${GITHUB_FERDIUM_URL}/ferdium-app`}
-            className="auth__adlk"
-            target="_blank"
-          >
+          <Link to={REPOSITORY_URL} className="auth__adlk" target="_blank">
             <img src="./assets/images/adlk.svg" alt="" />
           </Link>
         </div>

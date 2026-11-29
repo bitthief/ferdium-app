@@ -36,6 +36,7 @@ import {
   userDataPath,
   userDataRecipesPath,
 } from './environment-remote';
+import { APP_ID } from './fork-identity';
 import { ifUndefined } from './jsUtils';
 
 import Settings from './electron/Settings';
@@ -48,8 +49,6 @@ import isPositionValid from './electron/windowUtils';
 import { mainIpcHandler as basicAuthHandler } from './features/basicAuth';
 import DBus from './lib/DBus';
 import TrayIcon from './lib/Tray';
-// @ts-expect-error Cannot find module './package.json' or its corresponding type declarations.
-import { appId } from './package.json';
 
 import { asarPath } from './helpers/asar-helpers';
 import { checkIfCertIsPresent } from './helpers/certs-helpers';
@@ -96,7 +95,7 @@ ensureFileSync(userDataPath('window-state.json'));
 
 // Set App ID for Windows
 if (isWindows) {
-  app.setAppUserModelId(appId);
+  app.setAppUserModelId(APP_ID);
 }
 
 // Initialize Settings

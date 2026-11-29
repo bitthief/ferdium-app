@@ -1,0 +1,20 @@
+{
+  "productName": "Ferdium",
+  "appId": "org.ferdium.ferdium-app",
+  "protocolScheme": "ferdium",
+  "desktopName": "ferdium.desktop",
+  "executableName": "ferdium",
+  "maintainer": "bitthief",
+  "repository": {
+    "owner": "bitthief",
+    "name": "ferdium-app"
+  },
+  "recipesRepository": {
+    "owner": "bitthief",
+    "name": "ferdium-recipes"
+  },
+  "upstream": {
+    "name": "Ferdium",
+    "url": "https://github.com/ferdium/ferdium-app"
+  }
+}

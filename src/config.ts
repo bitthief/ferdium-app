@@ -4,6 +4,7 @@ import ms from 'ms';
 import { defineMessages } from 'react-intl';
 
 import { shiftKey } from './environment';
+import { PROTOCOL_SCHEME } from './fork-identity';
 
 export const DEFAULT_ACCENT_COLOR = '#7367F0';
 
@@ -540,18 +541,24 @@ export const DEFAULT_WINDOW_OPTIONS = {
 };
 
 export const GITHUB_FRANZ_URL = 'https://github.com/meetfranz';
-export const GITHUB_FERDIUM_URL = 'https://github.com/ferdium';
-export const FERDIUM_SERVICE_REQUEST = `${GITHUB_FERDIUM_URL}/ferdium-app/issues`;
+// Project links of this build come from the fork identity (fork-identity-data.json)
+export {
+  ISSUES_URL as FERDIUM_SERVICE_REQUEST,
+  RECIPES_DEV_DOCS_URL as FERDIUM_DEV_DOCS,
+} from './fork-identity';
 export const FERDIUM_TRANSLATION = 'https://crowdin.com/project/ferdium-app';
-export const FERDIUM_DEV_DOCS =
-  'https://github.com/ferdium/ferdium-recipes/blob/main/docs/integration.md';
 
 export const FILE_SYSTEM_SETTINGS_TYPES = ['app', 'proxy', 'shortcuts'];
 
 export const LOCAL_SERVER = 'You are using Ferdium without a server';
 export const SERVER_NOT_LOADED = 'Ferdium::SERVER_NOT_LOADED';
 
-export const ALLOWED_PROTOCOLS = ['https:', 'http:', 'ftp:', 'ferdium:'];
+export const ALLOWED_PROTOCOLS = [
+  'https:',
+  'http:',
+  'ftp:',
+  `${PROTOCOL_SCHEME}:`,
+];
 
 export const DEFAULT_TODOS_WIDTH = 300;
 export const TODOS_MIN_WIDTH = 200;
@@ -615,6 +622,9 @@ export const DEFAULT_APP_SETTINGS = {
   scheduledDNDStart: '17:00',
   scheduledDNDEnd: '09:00',
   hibernateOnStartup: true,
+  // Performance defaults: a service is unloaded after 5 minutes in the
+  // background, woken 5 minutes later to pick up messages, and unloaded again
+  // 1 minute after such an automatic wake-up.
   hibernationStrategy: '300', // seconds
   wakeUpStrategy: '300', // seconds
   wakeUpHibernationStrategy: '0', // seconds -- 0 means do the same as hibernationStrategy
