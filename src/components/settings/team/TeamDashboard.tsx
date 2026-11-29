@@ -80,17 +80,6 @@ const styles = {
       order: 0,
     },
   },
-  image: {
-    display: 'block',
-    height: 150,
-    order: 0,
-    margin: [0, 'auto', 40, 'auto'],
-
-    '@media(min-width: 800px)': {
-      marginLeft: 40,
-      order: 1,
-    },
-  },
   headline: {
     marginBottom: 0,
   },
@@ -161,11 +150,6 @@ class TeamDashboard extends Component<IProps> {
                   <p>{intl.formatMessage(messages.intro)}</p>
                   <p>{intl.formatMessage(messages.copy)}</p>
                 </div>
-                <img
-                  className={classes.image}
-                  src="https://cdn.franzinfra.com/announcements/assets/teams.png"
-                  alt="Ferdium for Teams"
-                />
               </div>
               <div className={classes.buttonContainer}>
                 <Button

@@ -34,8 +34,6 @@ export const LIVE_API_FERDIUM_LIBRETRANSLATE =
 export const LOCAL_TODOS_FRONTEND_URL = 'http://localhost:4000';
 export const PRODUCTION_TODOS_FRONTEND_URL = 'https://app.franztodos.com';
 
-export const CDN_URL = 'https://cdn.franzinfra.com';
-
 export const KEEP_WS_LOADED_USID = '0a0aa000-0a0a-49a0-a000-a0a0a0a0a0a0';
 
 // Configuration messages for internationalization
