@@ -1,10 +1,11 @@
+import { ipcRenderer } from 'electron';
 import { inject, observer } from 'mobx-react';
 import { Component, type ReactElement } from 'react';
 import type { StoresProps } from '../../@types/ferdium-components.types';
 import Locked from '../../components/auth/Locked';
 
 import type { Actions } from '../../actions/lib/actions';
-import { hash } from '../../helpers/password-helpers';
+import { LOCK_PASSWORD_VERIFY } from '../../helpers/lock-password-helpers';
 import type { RealStores } from '../../stores';
 
 interface IProps {
@@ -29,15 +30,22 @@ class LockedScreen extends Component<IProps, IState> {
     this.unlock = this.unlock.bind(this);
   }
 
-  onSubmit(values: any): void {
+  async onSubmit(values: any): Promise<void> {
     const { password } = values;
 
-    let correctPassword = this.props.stores!.settings.all.app.lockedPassword;
-    if (!correctPassword) {
-      correctPassword = '';
+    // The stored hash never leaves the main process: it verifies the password
+    // (and upgrades a legacy hash) and only answers yes or no.
+    let isValid = false;
+    try {
+      isValid = await ipcRenderer.invoke(
+        LOCK_PASSWORD_VERIFY,
+        String(password),
+      );
+    } catch {
+      isValid = false;
     }
 
-    if (hash(String(password)) === String(correctPassword)) {
+    if (isValid === true) {
       this.props.actions!.settings.update({
         type: 'app',
         data: {

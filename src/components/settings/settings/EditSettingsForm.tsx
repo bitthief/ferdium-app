@@ -301,6 +301,11 @@ const messages = defineMessages({
     id: 'settings.app.form.splitColumns',
     defaultMessage: 'Number of columns',
   },
+  warningAllowRecipesToDisableWebSecurity: {
+    id: 'settings.app.warningAllowRecipesToDisableWebSecurity',
+    defaultMessage:
+      'Some services ask Ferdium to turn off the web security (same-origin) protection of their page. Leave this off unless such a service does not work without it: with web security off, the service page can read data from other websites. Takes effect after restarting Ferdium.',
+  },
   warningSelfSignedCertificates: {
     id: 'settings.app.warningSelfSignedCertificates',
     defaultMessage:
@@ -1168,6 +1173,15 @@ class EditSettingsForm extends Component<IProps, IState> {
                   }}
                 >
                   {intl.formatMessage(messages.warningSelfSignedCertificates)}
+                </p>
+
+                <Toggle
+                  {...form.$('allowRecipesToDisableWebSecurity').bind()}
+                />
+                <p className="settings__help">
+                  {intl.formatMessage(
+                    messages.warningAllowRecipesToDisableWebSecurity,
+                  )}
                 </p>
 
                 <Hr />
