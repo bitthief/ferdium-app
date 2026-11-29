@@ -326,6 +326,10 @@ const messages = defineMessages({
     id: 'settings.app.form.useSelfSignedCertificates',
     defaultMessage: 'Enable self-signed certificates',
   },
+  allowRecipesToDisableWebSecurity: {
+    id: 'settings.app.form.allowRecipesToDisableWebSecurity',
+    defaultMessage: 'Allow services to turn off web security',
+  },
   enableGPUAcceleration: {
     id: 'settings.app.form.enableGPUAcceleration',
     defaultMessage: 'Enable GPU Acceleration',
@@ -522,6 +526,9 @@ class EditSettingsScreen extends Component<
       enableTranslator: Boolean(settingsData.enableTranslator),
       useSelfSignedCertificates: Boolean(
         settingsData.useSelfSignedCertificates,
+      ),
+      allowRecipesToDisableWebSecurity: Boolean(
+        settingsData.allowRecipesToDisableWebSecurity,
       ),
       spellcheckerLanguage: settingsData.spellcheckerLanguage,
       userAgentPref: settingsData.userAgentPref,
@@ -1102,6 +1109,15 @@ class EditSettingsScreen extends Component<
             DEFAULT_APP_SETTINGS.useSelfSignedCertificates,
           ),
           default: DEFAULT_APP_SETTINGS.useSelfSignedCertificates,
+          type: 'checkbox',
+        },
+        allowRecipesToDisableWebSecurity: {
+          label: intl.formatMessage(messages.allowRecipesToDisableWebSecurity),
+          value: ifUndefined<boolean>(
+            settings.all.app.allowRecipesToDisableWebSecurity,
+            DEFAULT_APP_SETTINGS.allowRecipesToDisableWebSecurity,
+          ),
+          default: DEFAULT_APP_SETTINGS.allowRecipesToDisableWebSecurity,
           type: 'checkbox',
         },
         spellcheckerLanguage: {

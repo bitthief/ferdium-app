@@ -658,6 +658,9 @@ export const DEFAULT_APP_SETTINGS = {
   keepAllWorkspacesLoaded: false,
   useSelfSignedCertificates: false,
   sandboxServices: true,
+  // Recipes may ask for `disablewebsecurity`; it is honoured only when the
+  // user opts in here.
+  allowRecipesToDisableWebSecurity: false,
 };
 
 export const DEFAULT_SERVICE_SETTINGS = {

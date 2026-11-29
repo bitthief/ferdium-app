@@ -147,7 +147,8 @@ class ServiceWebview extends Component<IProps> {
   render(): ReactElement {
     const { service, isSpellcheckerEnabled, stores } = this.props;
 
-    const { sandboxServices } = stores!.settings.app;
+    const { sandboxServices, allowRecipesToDisableWebSecurity } =
+      stores!.settings.app;
 
     const { sandboxServices: sandboxes } = stores!.app;
 
@@ -182,8 +183,12 @@ class ServiceWebview extends Component<IProps> {
         onDidAttach={this.handleDidAttach}
         // onUpdateTargetUrl={this.updateTargetUrl} // TODO: [TS DEBT] need to check where its from
         useragent={service.userAgent}
+        // A recipe can only ask for this; the user has to allow it in the
+        // settings (the main process enforces the same rule on attach).
         disablewebsecurity={
-          service.recipe.disablewebsecurity ? true : undefined
+          service.recipe.disablewebsecurity && allowRecipesToDisableWebSecurity
+            ? true
+            : undefined
         }
         allowpopups
         nodeintegration
