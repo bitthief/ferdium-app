@@ -676,9 +676,9 @@ export const DEFAULT_APP_SETTINGS = {
 
 export const DEFAULT_SERVICE_SETTINGS = {
   isEnabled: true,
-  // New services hibernate in the background (see hibernationStrategy); a
-  // hibernated service sends no notifications until its next wake-up.
-  isHibernationEnabled: true,
+  // Off by default: a hibernated service sends no notifications until its
+  // next wake-up, which defeats a messenger. It stays a per-service choice.
+  isHibernationEnabled: false,
   isWakeUpEnabled: true,
   isNotificationEnabled: true,
   isBadgeEnabled: true,

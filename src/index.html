@@ -11,8 +11,9 @@
       - style-src 'unsafe-inline': the UI injects style tags (JSS, emotion).
       - img-src/connect-src allow any http(s) host: the API server, recipe
         icons and avatars are on servers the user configures.
-      - frame-src, child-src and worker-src are left open on purpose: how they
-        apply to <webview> guests is not verified.
+      - frame-src and child-src are left open on purpose: how they apply to
+        <webview> guests is not verified. worker-src is not set, so workers
+        fall back to script-src (the app uses none today).
     -->
     <meta
       http-equiv="Content-Security-Policy"
