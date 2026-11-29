@@ -1,0 +1,365 @@
+# Release of the fork: a pushed tag 'v<version>' (or a manual run naming an existing tag) builds Windows, Linux and
+# macOS with electron-builder, then one job publishes a GitHub Release in this repository with the installers,
+# electron-updater's metadata (latest*.yml and blockmaps), SHA256SUMS, a chocolatey package, winget
+# manifests and a build-provenance attestation for every file.
+#
+# No secret is required. Optional secrets only add signing:
+#   WIN_CSC_LINK, WIN_CSC_KEY_PASSWORD                       Windows code signing (absent: unsigned installers)
+#   CSC_LINK, CSC_KEY_PASSWORD, APPLEID, APPLEID_PASSWORD,  macOS signing and notarisation (all five needed; absent:
+#   APPLE_TEAM_ID                                            unsigned dmg/zip, and the macOS job may fail without
+#                                                            blocking the release)
+#   CACHE_VERSION                                           bumps the electron caches' keys
+#
+# The tag must equal 'v' + package.json's "version" (asset names and update metadata carry that version).
+# Asset names: see packaging/README.md.
+
+name: Fork release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to build and release (v<package.json version>)'
+        required: true
+        type: string
+      draft:
+        description: 'Leave the GitHub Release as a draft'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  # Rename knobs: the package ids and the display name. Owner and repository come from github.repository.
+  APP_ID: ferdium-fork          # chocolatey id and file stem of the packages
+  PRODUCT_NAME: Ferdium         # display name in the packages and the release title
+  OWNER: ${{ github.repository_owner }}
+  REPO: ${{ github.event.repository.name }}
+  WINGET_ID: ${{ github.repository_owner }}.ferdium-fork   # <publisher>.<name>; keep the name part equal to APP_ID
+  USE_HARD_LINKS: false
+
+jobs:
+  meta:
+    name: Resolve the release version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+      stem: ${{ steps.version.outputs.stem }}
+    steps:
+      - name: Resolve the tag
+        id: tag
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = workflow_dispatch ]; then TAG="$INPUT_TAG"; else TAG="$REF_NAME"; fi
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+            echo "::error::'$TAG' is not a release tag of the form v<major>.<minor>.<patch>[-<prerelease>]"
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+      - name: Check out the tag
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: refs/tags/${{ steps.tag.outputs.tag }}
+          persist-credentials: false
+      - name: Check the tag against package.json
+        id: version
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          PKG_VERSION="$(node -p 'require("./package.json").version')"
+          STEM="$(node -p 'require("./package.json").productName')"
+          if [ "$PKG_VERSION" != "$VERSION" ]; then
+            echo "::error::Tag $TAG does not match package.json version $PKG_VERSION. Bump package.json first, then tag v<version>."
+            exit 1
+          fi
+          if [ -z "$STEM" ] || printf '%s' "$STEM" | grep -q '[^A-Za-z0-9._-]'; then
+            echo "::error::package.json productName '$STEM' must be non-empty and free of spaces (it is the asset name stem)."
+            exit 1
+          fi
+          PRERELEASE=false
+          case "$VERSION" in *-*) PRERELEASE=true ;; esac
+          {
+            echo "version=$VERSION"
+            echo "prerelease=$PRERELEASE"
+            echo "stem=$STEM"
+          } >> "$GITHUB_OUTPUT"
+          echo "Release $TAG: version $VERSION, prerelease $PRERELEASE, asset stem $STEM" >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    name: Build (${{ matrix.id }})
+    needs: meta
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    # The macOS leg may fail (no signing or notarisation secrets) without blocking the release.
+    continue-on-error: ${{ matrix.optional }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: windows
+            os: windows-2022
+            optional: false
+            # electron-builder.yml's win targets: nsis and portable (x64, arm64), zip (arm64)
+            targets: --win
+          - id: linux
+            os: ubuntu-24.04
+            optional: false
+            targets: --linux AppImage deb --x64
+          - id: macos
+            os: macos-15
+            optional: true
+            # electron-builder.yml's mac targets: dmg and zip (x64, arm64)
+            targets: --mac
+    steps:
+      - name: Set cache locations
+        shell: bash
+        run: |
+          base="$HOME"
+          if [ "$RUNNER_OS" = Windows ]; then base="$USERPROFILE"; echo "HOME=$USERPROFILE" >> "$GITHUB_ENV"; fi
+          echo "ELECTRON_CACHE=$base/.cache/electron" >> "$GITHUB_ENV"
+          echo "ELECTRON_BUILDER_CACHE=$base/.cache/electron-builder" >> "$GITHUB_ENV"
+      - name: Check out the tag with submodules
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: refs/tags/${{ needs.meta.outputs.tag }}
+          submodules: recursive
+          persist-credentials: false
+      - name: Cache electron modules
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          key: ${{ runner.os }}-cache-electron-modules-${{ secrets.CACHE_VERSION }}-${{ hashFiles('./pnpm-lock.yaml') }}
+          path: ${{ env.ELECTRON_CACHE }}
+      - name: Cache electron-builder modules
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          key: ${{ runner.os }}-cache-electron-builder-modules-${{ secrets.CACHE_VERSION }}-${{ hashFiles('./pnpm-lock.yaml') }}
+          path: ${{ env.ELECTRON_BUILDER_CACHE }}
+      - name: Use Node.js specified in the '.nvmrc' file
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: '.nvmrc'
+      - name: Install pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - name: Install node dependencies
+        uses: nick-fields/retry@ce71cc2ab81d554ebbe88c79ab5975992d79ba08 # v3.0.2
+        with:
+          command: pnpm i
+          timeout_minutes: 15
+          max_attempts: 3
+          retry_on: error
+      - name: Install recipe dependencies
+        uses: nick-fields/retry@ce71cc2ab81d554ebbe88c79ab5975992d79ba08 # v3.0.2
+        with:
+          command: cd recipes && pnpm i
+          shell: bash
+          timeout_minutes: 15
+          max_attempts: 3
+          retry_on: error
+      - name: Package recipes
+        working-directory: ./recipes
+        shell: bash
+        run: |
+          pnpm lint
+          pnpm reformat-files
+          pnpm package
+      - name: Run linter and tests
+        if: ${{ matrix.id == 'linux' }}
+        shell: bash
+        run: |
+          pnpm lint
+          pnpm test
+      - name: Detect the optional signing secrets
+        id: signing
+        shell: bash
+        env:
+          HAS_WIN: ${{ secrets.WIN_CSC_LINK != '' }}
+          HAS_MAC: ${{ secrets.CSC_LINK != '' && secrets.APPLEID != '' && secrets.APPLEID_PASSWORD != '' && secrets.APPLE_TEAM_ID != '' }}
+        run: |
+          echo "win=$HAS_WIN" >> "$GITHUB_OUTPUT"
+          echo "mac=$HAS_MAC" >> "$GITHUB_OUTPUT"
+          echo "Signing on this leg: windows=$HAS_WIN macos=$HAS_MAC (false = unsigned build)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Build with electron-builder (never publishes; the publish job does)
+        shell: bash
+        env:
+          TARGETS: ${{ matrix.targets }}
+          # macOS: keychain discovery and notarisation (build-helpers/notarize.js) only with all signing secrets.
+          CSC_IDENTITY_AUTO_DISCOVERY: ${{ matrix.id == 'macos' && steps.signing.outputs.mac == 'true' }}
+          GIT_BRANCH_NAME: ${{ (matrix.id == 'macos' && steps.signing.outputs.mac == 'true') && 'release' || 'fork-release' }}
+          CSC_LINK: ${{ matrix.id == 'macos' && steps.signing.outputs.mac == 'true' && secrets.CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ matrix.id == 'macos' && steps.signing.outputs.mac == 'true' && secrets.CSC_KEY_PASSWORD || '' }}
+          APPLEID: ${{ matrix.id == 'macos' && secrets.APPLEID || '' }}
+          APPLEID_PASSWORD: ${{ matrix.id == 'macos' && secrets.APPLEID_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ matrix.id == 'macos' && secrets.APPLE_TEAM_ID || '' }}
+          WIN_CSC_LINK: ${{ matrix.id == 'windows' && secrets.WIN_CSC_LINK || '' }}
+          WIN_CSC_KEY_PASSWORD: ${{ matrix.id == 'windows' && secrets.WIN_CSC_KEY_PASSWORD || '' }}
+        run: |
+          set -euo pipefail
+          # The publish owner/repo point the in-app updater (app-update.yml) at this repository's releases instead of
+          # package.json's "repository" (upstream).
+          # shellcheck disable=SC2086 # TARGETS is a list of electron-builder arguments
+          pnpm build --publish never $TARGETS \
+            -c.publish.provider=github -c.publish.owner="$OWNER" -c.publish.repo="$REPO"
+      - name: Check that the updater points at this repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          f="$(find out -name app-update.yml -print | head -n 1)"
+          if [ -z "$f" ]; then echo "::error::No app-update.yml in the packaged app"; exit 1; fi
+          echo "$f:"; cat "$f"
+          tr -d '\r' < "$f" | grep -Eq "^owner: ['\"]?$OWNER['\"]?$" || { echo "::error::$f does not name owner $OWNER"; exit 1; }
+          tr -d '\r' < "$f" | grep -Eq "^repo: ['\"]?$REPO['\"]?$" || { echo "::error::$f does not name repo $REPO"; exit 1; }
+      - name: Build the chocolatey package and winget manifests
+        if: ${{ matrix.id == 'windows' }}
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
+          TAG: ${{ needs.meta.outputs.tag }}
+          STEM: ${{ needs.meta.outputs.stem }}
+        run: |
+          ./packaging/scripts/New-ReleasePackages.ps1 -Version $env:VERSION -Tag $env:TAG -Owner $env:OWNER `
+            -Repo $env:REPO -AppId $env:APP_ID -ProductName $env:PRODUCT_NAME -AssetStem $env:STEM `
+            -WingetId $env:WINGET_ID -InputDir out -OutputDir out/packages
+      - name: Upload the build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-${{ matrix.id }}
+          path: |
+            out/*.exe
+            out/*.zip
+            out/*.dmg
+            out/*.AppImage
+            out/*.deb
+            out/*.blockmap
+            out/*.yml
+            out/packages/*.nupkg
+            out/packages/*.zip
+            !out/builder-debug.yml
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Publish the GitHub Release
+    needs: [meta, build]
+    # Runs when the macOS leg failed too; the Windows and Linux files are checked below.
+    if: ${{ !cancelled() && needs.meta.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write       # create the release and upload its assets
+      id-token: write       # sign the provenance attestation
+      attestations: write   # store the attestation
+    env:
+      TAG: ${{ needs.meta.outputs.tag }}
+      VERSION: ${{ needs.meta.outputs.version }}
+      PRERELEASE: ${{ needs.meta.outputs.prerelease }}
+      STEM: ${{ needs.meta.outputs.stem }}
+      KEEP_DRAFT: ${{ github.event.inputs.draft == 'true' }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Download the builds
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+      - name: Collect and check the release assets
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          mkdir -p assets
+          for f in dist/"$STEM"-* dist/*.yml dist/packages/"$APP_ID".*.nupkg dist/packages/"$APP_ID"-*-winget.zip; do
+            cp -- "$f" assets/
+          done
+          for f in dist/* dist/packages/*; do
+            if [ -f "$f" ] && [ ! -e "assets/$(basename "$f")" ]; then echo "::notice::Not published: $f"; fi
+          done
+          missing=0
+          need() {
+            local found=( assets/$1 )
+            if [ ${#found[@]} -eq 0 ]; then echo "::error::Missing release asset: $1"; missing=1; fi
+          }
+          need "$STEM-win-AutoSetup-$VERSION-x64.exe"
+          need "$STEM-win-Portable-$VERSION-x64.exe"
+          need "$STEM-linux-Portable-$VERSION-*.AppImage"
+          need "$STEM-linux-$VERSION-*.deb"
+          need "$APP_ID.$VERSION.nupkg"
+          need "$APP_ID-$VERSION-winget.zip"
+          # electron-updater's metadata for Windows (latest.yml; matched by content, not by name).
+          if ! grep -l -- "$STEM-win-AutoSetup-$VERSION" assets/*.yml >/dev/null 2>&1; then
+            echo "::error::No update metadata (*.yml) references the Windows installer"; missing=1
+          fi
+          if ! ls assets/"$STEM"-mac-* >/dev/null 2>&1; then
+            echo "::warning::No macOS build in this release (the optional macOS leg failed or was skipped)"
+          fi
+          [ "$missing" -eq 0 ] || exit 1
+          ls -l assets
+      - name: Write SHA256SUMS
+        run: |
+          set -euo pipefail
+          (cd assets && sha256sum -- * > SHA256SUMS)
+          cat assets/SHA256SUMS
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: 'assets/*'
+      - name: Create the release and upload the assets
+        run: |
+          set -euo pipefail
+          retry() {
+            local n=1
+            until "$@"; do
+              if [ "$n" -ge 4 ]; then return 1; fi
+              echo "::warning::Attempt $n failed: $*; retrying"
+              sleep $((n * 20)); n=$((n + 1))
+            done
+          }
+          cat > notes.md <<EOF
+          Built by the [Fork release workflow](https://github.com/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) from tag \`$TAG\` (commit \`$GITHUB_SHA\`).
+
+          The Windows and Linux files are **not code-signed**. Verify a download before running it:
+
+          - \`sha256sum -c SHA256SUMS --ignore-missing\` (PowerShell: compare \`(Get-FileHash <file>).Hash\` with its line in SHA256SUMS)
+          - \`gh attestation verify <file> --repo $GITHUB_REPOSITORY\`
+
+          EOF
+          ensure_draft() {
+            local draft
+            if draft="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null)"; then
+              if [ "$draft" != true ]; then
+                echo "::error::A published release for $TAG exists; its assets are never replaced. Tag a new version."
+                exit 1
+              fi
+              return 0
+            fi
+            local pre=()
+            if [ "$PRERELEASE" = true ]; then pre=(--prerelease); fi
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+              --title "$PRODUCT_NAME $VERSION" --notes-file notes.md --generate-notes "${pre[@]}"
+          }
+          retry ensure_draft
+          for f in assets/*; do
+            retry gh release upload "$TAG" "$f" --repo "$GITHUB_REPOSITORY" --clobber
+          done
+          if [ "$KEEP_DRAFT" = true ]; then
+            echo "Left as a draft: https://github.com/$GITHUB_REPOSITORY/releases" >> "$GITHUB_STEP_SUMMARY"
+          else
+            retry gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+            echo "Published: https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG" >> "$GITHUB_STEP_SUMMARY"
+          fi

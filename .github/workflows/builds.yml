@@ -2,7 +2,7 @@
 # For more information see: https://help.github.com/actions/language-and-framework-guides/using-nodejs-with-github-actions
 
 # Note: This workflow requires some secrets setup, and set on this repo with the names:
-# 'FERDIUM_PUBLISH_TOKEN' (A GitHub Personal Access Token with appropriate permissions - for publishing the built artifacts)
+# (publishing uses the default GITHUB_TOKEN; the former 'FERDIUM_PUBLISH_TOKEN' personal access token is no longer read)
 # 'APPLEID' (The username of your Apple developer account - for notarizing the mac artifacts)
 # 'APPLEID_PASSWORD' (An app-specific password - for notarizing the mac artifacts)
 # 'APPLE_TEAM_ID' (The TeamID in your Apple developer account - for notarizing the mac artifacts)
@@ -10,6 +10,11 @@
 # 'CSC_KEY_PASSWORD' (The password to decrypt the certificate given in CSC_LINK - for code signing of mac artifacts)
 # 'WIN_CSC_LINK' (The HTTPS link or local path to certificate - for code signing of windows artifacts)
 # 'WIN_CSC_KEY_PASSWORD' (The password to decrypt the certificate given in CSC_LINK - for code signing of windows artifacts)
+#
+# Fork notes: in any repository other than ferdium/ferdium-app this workflow is a check build only - lint, tests and an
+# unsigned electron-builder build on macOS, Linux and Windows with '--publish never', no secret needed. The nightly job
+# (version bump and pushes to develop/nightly) and the branch publish steps run only in ferdium/ferdium-app. Releases of
+# the fork are built by fork-release.yml from a pushed 'v*' tag. All the secrets above are optional here.
 
 name: Builds
 
@@ -29,6 +34,13 @@ on:
   schedule:
     - cron: '0 0 * * *' # every night at 12 am
 
+permissions:
+  contents: read
+
+concurrency:
+  group: builds-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   USE_HARD_LINKS: false
   # DEBUG: electron-builder
@@ -37,27 +49,30 @@ jobs:
   check_updates:
     runs-on: ubuntu-24.04
     name: 'Check latest commit: ${{ github.event.inputs.message }}'
+    # Upstream only: every step below is guarded to ferdium/ferdium-app (it bumps the version and pushes to develop and
+    # nightly, which needs a write token there). In a fork the job runs no step and the builds continue.
+    timeout-minutes: 30
     outputs:
       should_run: ${{ steps.should_run.outputs.should_run }}
     steps:
       - name: Checkout code along with submodules for the 'nightly' branch if the trigger event is 'scheduled'
-        uses: actions/checkout@v4
-        if: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && contains(github.event.inputs.message, '[nightly branch]')) }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        if: ${{ github.repository == 'ferdium/ferdium-app' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && contains(github.event.inputs.message, '[nightly branch]'))) }}
         with:
           ref: nightly
           submodules: recursive
           fetch-depth: 0 # Note: Needed to be able to pull the 'develop' branch as well for merging
       - name: Use Node.js specified in the '.nvmrc' file
-        uses: actions/setup-node@v4
-        if: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && contains(github.event.inputs.message, '[nightly branch]')) }}
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        if: ${{ github.repository == 'ferdium/ferdium-app' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && contains(github.event.inputs.message, '[nightly branch]'))) }}
         with:
           node-version-file: '.nvmrc'
       - name: Install pnpm
-        uses: pnpm/action-setup@v4
-        if: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && contains(github.event.inputs.message, '[nightly branch]')) }}
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        if: ${{ github.repository == 'ferdium/ferdium-app' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && contains(github.event.inputs.message, '[nightly branch]'))) }}
       - name: Install node dependencies
-        if: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && contains(github.event.inputs.message, '[nightly branch]')) }}
-        uses: nick-fields/retry@v3
+        if: ${{ github.repository == 'ferdium/ferdium-app' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && contains(github.event.inputs.message, '[nightly branch]'))) }}
+        uses: nick-fields/retry@ce71cc2ab81d554ebbe88c79ab5975992d79ba08 # v3.0.2
         with:
           command: pnpm i
           timeout_minutes: 15
@@ -65,7 +80,7 @@ jobs:
           retry_on: error
       - id: should_run
         name: Check whether there are any commits since this run was last triggered and push them and/or set the output
-        if: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && contains(github.event.inputs.message, '[nightly branch]')) }}
+        if: ${{ github.repository == 'ferdium/ferdium-app' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && contains(github.event.inputs.message, '[nightly branch]'))) }}
         run: |
           git config user.name github-actions
           git config user.email github-actions@github.com
@@ -132,8 +147,9 @@ jobs:
   build_mac:
     name: 'macos ${{ github.event.inputs.message }}'
     needs: check_updates
-    if: ${{ (needs.check_updates.outputs.should_run != 'false') && (github.event_name != 'workflow_dispatch' || (github.event_name == 'workflow_dispatch' && (contains(github.event.inputs.message, '[macOS]') || (!contains(github.event.inputs.message, '[macOS]') && !contains(github.event.inputs.message, '[Linux]') && !contains(github.event.inputs.message, '[Windows]'))))) }}
+    if: ${{ (github.repository == 'ferdium/ferdium-app' || github.event_name != 'schedule') && (needs.check_updates.outputs.should_run != 'false') && (github.event_name != 'workflow_dispatch' || (github.event_name == 'workflow_dispatch' && (contains(github.event.inputs.message, '[macOS]') || (!contains(github.event.inputs.message, '[macOS]') && !contains(github.event.inputs.message, '[Linux]') && !contains(github.event.inputs.message, '[Windows]'))))) }}
     runs-on: macos-15
+    timeout-minutes: 120
     steps:
       - name: Set env vars
         run: |
@@ -142,14 +158,14 @@ jobs:
           echo "ELECTRON_BUILDER_CACHE=$HOME/.cache/electron-builder" >> $GITHUB_ENV
           echo "MANUAL_REBUILD_ON_NIGHTLY=${{ github.event_name == 'workflow_dispatch' && contains(github.event.inputs.message, '[nightly branch]') }}" >> $GITHUB_ENV
       - name: Checkout code along with submodules for the 'nightly' branch if the trigger event is 'scheduled' or this is a forced rebuild on the nightly branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         if: ${{ github.event_name == 'schedule' || env.MANUAL_REBUILD_ON_NIGHTLY == 'true' }}
         with:
           submodules: recursive
           fetch-depth: 0 # Note: Needed to be able to pull the 'develop' branch as well for merging
           ref: nightly
       - name: Checkout code along with submodules for any branch if the trigger event is NOT 'scheduled' and this is NOT a forced rebuild on the nightly branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         if: ${{ github.event_name != 'schedule' && env.MANUAL_REBUILD_ON_NIGHTLY != 'true' }}
         with:
           submodules: recursive
@@ -158,27 +174,27 @@ jobs:
         run: echo "GIT_BRANCH_NAME=$(git rev-parse --abbrev-ref HEAD)" >> $GITHUB_ENV
         shell: bash
       - name: Cache electron modules
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         env:
           cache-name: cache-electron-modules
         with:
           key: ${{ runner.os }}-${{ env.cache-name }}-${{ secrets.CACHE_VERSION }}-${{ hashFiles('./pnpm-lock.yaml') }}
           path: ${{ env.ELECTRON_CACHE }}
       - name: Cache electron-builder modules
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         env:
           cache-name: cache-electron-builder-modules
         with:
           key: ${{ runner.os }}-${{ env.cache-name }}-${{ secrets.CACHE_VERSION }}-${{ hashFiles('./pnpm-lock.yaml') }}
           path: ${{ env.ELECTRON_BUILDER_CACHE }}
       - name: Use Node.js specified in the '.nvmrc' file
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: '.nvmrc'
       - name: Install pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
       - name: Install node dependencies
-        uses: nick-fields/retry@v3
+        uses: nick-fields/retry@ce71cc2ab81d554ebbe88c79ab5975992d79ba08 # v3.0.2
         with:
           command: pnpm i
           timeout_minutes: 15
@@ -195,16 +211,28 @@ jobs:
         run: |
           pnpm lint
           pnpm test
-      - name: Build Ferdium without publish for any branch not 'nightly' and not 'release'
-        if: ${{ env.GIT_BRANCH_NAME != 'nightly' && env.GIT_BRANCH_NAME != 'release' }}
+      - name: Build Ferdium without publish (any fork build; upstream branches other than 'nightly' and 'release')
+        if: ${{ github.repository != 'ferdium/ferdium-app' || (env.GIT_BRANCH_NAME != 'nightly' && env.GIT_BRANCH_NAME != 'release') }}
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
         run: pnpm build --publish never
         shell: bash
-      - name: "Build Ferdium with publish for '${{ env.GIT_BRANCH_NAME }}' branch"
-        if: ${{ env.GIT_BRANCH_NAME == 'nightly' || env.GIT_BRANCH_NAME == 'release' }}
+      - name: Upload the unsigned check build (fork only)
+        if: ${{ github.repository != 'ferdium/ferdium-app' && github.event_name != 'pull_request' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ferdium-macos-${{ github.sha }}-never-signed
+          path: |
+            out/*.dmg
+            out/*.zip
+            out/*.yml
+            !out/builder-debug.yml
+          if-no-files-found: warn
+          retention-days: 7
+      - name: "Build Ferdium with publish for '${{ env.GIT_BRANCH_NAME }}' branch (upstream only)"
+        if: ${{ github.repository == 'ferdium/ferdium-app' && (env.GIT_BRANCH_NAME == 'nightly' || env.GIT_BRANCH_NAME == 'release') }}
         env:
-          GH_TOKEN: ${{ secrets.FERDIUM_PUBLISH_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }} # upstream-only step; it needs 'contents: write' there
           CSC_IDENTITY_AUTO_DISCOVERY: true
           APPLEID: ${{ secrets.APPLEID }}
           APPLEID_PASSWORD: ${{ secrets.APPLEID_PASSWORD }}
@@ -217,8 +245,9 @@ jobs:
   build_linux:
     name: 'ubuntu ${{ github.event.inputs.message }}'
     needs: check_updates
-    if: ${{ (needs.check_updates.outputs.should_run != 'false') && (github.event_name != 'workflow_dispatch' || (github.event_name == 'workflow_dispatch' && (contains(github.event.inputs.message, '[Linux]') || (!contains(github.event.inputs.message, '[macOS]') && !contains(github.event.inputs.message, '[Linux]') && !contains(github.event.inputs.message, '[Windows]'))))) }}
+    if: ${{ (github.repository == 'ferdium/ferdium-app' || github.event_name != 'schedule') && (needs.check_updates.outputs.should_run != 'false') && (github.event_name != 'workflow_dispatch' || (github.event_name == 'workflow_dispatch' && (contains(github.event.inputs.message, '[Linux]') || (!contains(github.event.inputs.message, '[macOS]') && !contains(github.event.inputs.message, '[Linux]') && !contains(github.event.inputs.message, '[Windows]'))))) }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 120
     steps:
       - name: Set env vars
         run: |
@@ -227,14 +256,14 @@ jobs:
           echo "ELECTRON_BUILDER_CACHE=$HOME/.cache/electron-builder" >> $GITHUB_ENV
           echo "MANUAL_REBUILD_ON_NIGHTLY=${{ github.event_name == 'workflow_dispatch' && contains(github.event.inputs.message, '[nightly branch]') }}" >> $GITHUB_ENV
       - name: Checkout code along with submodules for the 'nightly' branch if the trigger event is 'scheduled' or this is a forced rebuild on the nightly branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         if: ${{ github.event_name == 'schedule' || env.MANUAL_REBUILD_ON_NIGHTLY == 'true' }}
         with:
           submodules: recursive
           fetch-depth: 0 # Note: Needed to be able to pull the 'develop' branch as well for merging
           ref: nightly
       - name: Checkout code along with submodules for any branch if the trigger event is NOT 'scheduled' and this is NOT a forced rebuild on the nightly branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         if: ${{ github.event_name != 'schedule' && env.MANUAL_REBUILD_ON_NIGHTLY != 'true' }}
         with:
           submodules: recursive
@@ -243,27 +272,27 @@ jobs:
         run: echo "GIT_BRANCH_NAME=$(git rev-parse --abbrev-ref HEAD)" >> $GITHUB_ENV
         shell: bash
       - name: Cache electron modules
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         env:
           cache-name: cache-electron-modules
         with:
           key: ${{ runner.os }}-${{ env.cache-name }}-${{ secrets.CACHE_VERSION }}-${{ hashFiles('./pnpm-lock.yaml') }}
           path: ${{ env.ELECTRON_CACHE }}
       - name: Cache electron-builder modules
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         env:
           cache-name: cache-electron-builder-modules
         with:
           key: ${{ runner.os }}-${{ env.cache-name }}-${{ secrets.CACHE_VERSION }}-${{ hashFiles('./pnpm-lock.yaml') }}
           path: ${{ env.ELECTRON_BUILDER_CACHE }}
       - name: Use Node.js specified in the '.nvmrc' file
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: '.nvmrc'
       - name: Install pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
       - name: Install node dependencies
-        uses: nick-fields/retry@v3
+        uses: nick-fields/retry@ce71cc2ab81d554ebbe88c79ab5975992d79ba08 # v3.0.2
         with:
           command: pnpm i
           timeout_minutes: 15
@@ -301,23 +330,35 @@ jobs:
           pnpm test
 
       - name: Setup LXD
-        uses: canonical/setup-lxd@v1
+        uses: canonical/setup-lxd@8c6a87bfb56aa48f3fb9b830baa18562d8bfd4ee # v1
         with:
           channel: latest/stable
 
       - name: Install Snapcraft
         run: sudo snap install snapcraft --channel=8.x/stable --classic
 
-      - name: Build Ferdium without publish for any branch not 'nightly' and not 'release'
-        if: ${{ env.GIT_BRANCH_NAME != 'nightly' && env.GIT_BRANCH_NAME != 'release' }}
+      - name: Build Ferdium without publish (any fork build; upstream branches other than 'nightly' and 'release')
+        if: ${{ github.repository != 'ferdium/ferdium-app' || (env.GIT_BRANCH_NAME != 'nightly' && env.GIT_BRANCH_NAME != 'release') }}
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
         run: pnpm build --publish never
         shell: bash
-      - name: "Build Ferdium with publish for '${{ env.GIT_BRANCH_NAME }}' branch"
-        if: ${{ env.GIT_BRANCH_NAME == 'nightly' || env.GIT_BRANCH_NAME == 'release' }}
+      - name: Upload the unsigned check build (fork only)
+        if: ${{ github.repository != 'ferdium/ferdium-app' && github.event_name != 'pull_request' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ferdium-linux-${{ github.sha }}-never-signed
+          path: |
+            out/*.AppImage
+            out/*.deb
+            out/*.yml
+            !out/builder-debug.yml
+          if-no-files-found: warn
+          retention-days: 7
+      - name: "Build Ferdium with publish for '${{ env.GIT_BRANCH_NAME }}' branch (upstream only)"
+        if: ${{ github.repository == 'ferdium/ferdium-app' && (env.GIT_BRANCH_NAME == 'nightly' || env.GIT_BRANCH_NAME == 'release') }}
         env:
-          GH_TOKEN: ${{ secrets.FERDIUM_PUBLISH_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }} # upstream-only step; it needs 'contents: write' there
           CSC_IDENTITY_AUTO_DISCOVERY: false
           SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_LOGIN }} # Note: Login no longer required https://forum.snapcraft.io/t/snapcraft-authentication-options/30473/21
         run: |
@@ -328,8 +369,9 @@ jobs:
   build_windows:
     name: 'windows ${{ github.event.inputs.message }}'
     needs: check_updates
-    if: ${{ (needs.check_updates.outputs.should_run != 'false') && (github.event_name != 'workflow_dispatch' || (github.event_name == 'workflow_dispatch' && (contains(github.event.inputs.message, '[Windows]') || (!contains(github.event.inputs.message, '[macOS]') && !contains(github.event.inputs.message, '[Linux]') && !contains(github.event.inputs.message, '[Windows]'))))) }}
+    if: ${{ (github.repository == 'ferdium/ferdium-app' || github.event_name != 'schedule') && (needs.check_updates.outputs.should_run != 'false') && (github.event_name != 'workflow_dispatch' || (github.event_name == 'workflow_dispatch' && (contains(github.event.inputs.message, '[Windows]') || (!contains(github.event.inputs.message, '[macOS]') && !contains(github.event.inputs.message, '[Linux]') && !contains(github.event.inputs.message, '[Windows]'))))) }}
     runs-on: windows-2022
+    timeout-minutes: 120
     steps:
       - name: Set env vars
         run: |
@@ -340,14 +382,14 @@ jobs:
           echo "MANUAL_REBUILD_ON_NIGHTLY=${{ github.event_name == 'workflow_dispatch' && contains(github.event.inputs.message, '[nightly branch]') }}" >> $GITHUB_ENV
         shell: bash
       - name: Checkout code along with submodules for the 'nightly' branch if the trigger event is 'scheduled' or this is a forced rebuild on the nightly branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         if: ${{ github.event_name == 'schedule' || env.MANUAL_REBUILD_ON_NIGHTLY == 'true' }}
         with:
           submodules: recursive
           fetch-depth: 0 # Note: Needed to be able to pull the 'develop' branch as well for merging
           ref: nightly
       - name: Checkout code along with submodules for any branch if the trigger event is NOT 'scheduled' and this is NOT a forced rebuild on the nightly branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         if: ${{ github.event_name != 'schedule' && env.MANUAL_REBUILD_ON_NIGHTLY != 'true' }}
         with:
           submodules: recursive
@@ -356,27 +398,27 @@ jobs:
         run: echo "GIT_BRANCH_NAME=$(git rev-parse --abbrev-ref HEAD)" >> $GITHUB_ENV
         shell: bash
       - name: Cache electron modules
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         env:
           cache-name: cache-electron-modules
         with:
           key: ${{ runner.os }}-${{ env.cache-name }}-${{ secrets.CACHE_VERSION }}-${{ hashFiles('./pnpm-lock.yaml') }}
           path: ${{ env.ELECTRON_CACHE }}
       - name: Cache electron-builder modules
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         env:
           cache-name: cache-electron-builder-modules
         with:
           key: ${{ runner.os }}-${{ env.cache-name }}-${{ secrets.CACHE_VERSION }}-${{ hashFiles('./pnpm-lock.yaml') }}
           path: ${{ env.ELECTRON_BUILDER_CACHE }}
       - name: Use Node.js specified in the '.nvmrc' file
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: '.nvmrc'
       - name: Install pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
       - name: Install node dependencies
-        uses: nick-fields/retry@v3
+        uses: nick-fields/retry@ce71cc2ab81d554ebbe88c79ab5975992d79ba08 # v3.0.2
         with:
           command: pnpm i
           timeout_minutes: 15
@@ -395,16 +437,28 @@ jobs:
           pnpm lint
           pnpm test
         shell: bash
-      - name: Build Ferdium without publish for any branch not 'nightly' and not 'release'
-        if: ${{ env.GIT_BRANCH_NAME != 'nightly' && env.GIT_BRANCH_NAME != 'release' }}
+      - name: Build Ferdium without publish (any fork build; upstream branches other than 'nightly' and 'release')
+        if: ${{ github.repository != 'ferdium/ferdium-app' || (env.GIT_BRANCH_NAME != 'nightly' && env.GIT_BRANCH_NAME != 'release') }}
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
         run: pnpm build --publish never
         shell: bash
-      - name: "Build Ferdium with publish for '${{ env.GIT_BRANCH_NAME }}' branch"
-        if: ${{ env.GIT_BRANCH_NAME == 'nightly' || env.GIT_BRANCH_NAME == 'release' }}
+      - name: Upload the unsigned check build (fork only)
+        if: ${{ github.repository != 'ferdium/ferdium-app' && github.event_name != 'pull_request' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ferdium-windows-${{ github.sha }}-never-signed
+          path: |
+            out/*.exe
+            out/*.zip
+            out/*.yml
+            !out/builder-debug.yml
+          if-no-files-found: warn
+          retention-days: 7
+      - name: "Build Ferdium with publish for '${{ env.GIT_BRANCH_NAME }}' branch (upstream only)"
+        if: ${{ github.repository == 'ferdium/ferdium-app' && (env.GIT_BRANCH_NAME == 'nightly' || env.GIT_BRANCH_NAME == 'release') }}
         env:
-          GH_TOKEN: ${{ secrets.FERDIUM_PUBLISH_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }} # upstream-only step; it needs 'contents: write' there
           CSC_IDENTITY_AUTO_DISCOVERY: false
         run: pnpm build --publish always
         shell: bash
