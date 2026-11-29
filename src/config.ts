@@ -629,7 +629,7 @@ export const DEFAULT_APP_SETTINGS = {
   // 1 minute after such an automatic wake-up.
   hibernationStrategy: '300', // seconds
   wakeUpStrategy: '300', // seconds
-  wakeUpHibernationStrategy: '0', // seconds -- 0 means do the same as hibernationStrategy
+  wakeUpHibernationStrategy: '60', // seconds -- 0 means do the same as hibernationStrategy
   wakeUpHibernationSplay: true,
   inactivityLock: 0,
   automaticUpdates: true,
@@ -673,7 +673,9 @@ export const DEFAULT_APP_SETTINGS = {
 
 export const DEFAULT_SERVICE_SETTINGS = {
   isEnabled: true,
-  isHibernationEnabled: false,
+  // New services hibernate in the background (see hibernationStrategy); a
+  // hibernated service sends no notifications until its next wake-up.
+  isHibernationEnabled: true,
   isWakeUpEnabled: true,
   isNotificationEnabled: true,
   isBadgeEnabled: true,

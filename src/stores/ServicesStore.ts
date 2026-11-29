@@ -1210,12 +1210,19 @@ export default class ServicesStore extends TypedStore {
       //
       // possibly also include splay in wUHS before subtracting from hS.
       //
-      const mainStrategy = this.stores.settings.all.app.hibernationStrategy;
-      let strategy = this.stores.settings.all.app.wakeUpHibernationStrategy;
+      // The settings hold these as strings until the settings form saves them
+      // as numbers: convert, or `strategy + splay` concatenates ('300' + 10)
+      // and the service stays awake for close to an hour.
+      const mainStrategy = Number(
+        this.stores.settings.all.app.hibernationStrategy,
+      );
+      let strategy = Number(
+        this.stores.settings.all.app.wakeUpHibernationStrategy,
+      );
       debug(`wakeUpHibernationStrategy = ${strategy}`);
       debug(`hibernationStrategy = ${mainStrategy}`);
       if (!strategy || strategy < 1) {
-        strategy = this.stores.settings.all.app.hibernationStrategy;
+        strategy = mainStrategy;
       }
       let splay = 0;
       // Add splay.  This will keep the service awake a little longer.
