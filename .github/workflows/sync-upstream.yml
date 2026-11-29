@@ -1,0 +1,186 @@
+# Weekly upstream sync for the fork, with GITHUB_TOKEN only. It never force-pushes and never merges: it pushes a new
+# branch and opens a pull request for a person to review and merge.
+#
+#   app      If ferdium/ferdium-app's develop has commits the fork's develop lacks, push upstream's develop tip as the
+#            branch sync/upstream-<date> and open a pull request into the fork's develop.
+#   recipes  If the head of the recipes repository named in .gitmodules differs from the recorded submodule commit,
+#            commit the new gitlink on sync/recipes-<date>-<sha> and open a pull request.
+#
+# Repository settings this needs:
+#   Settings > Actions > General > Workflow permissions > "Allow GitHub Actions to create and approve pull requests".
+#   Without it the branch is still pushed, the pull request is not opened, and the run fails with the compare link.
+# Limits of GITHUB_TOKEN:
+#   - It cannot push commits that change .github/workflows/**. When upstream's new commits touch workflows the app job
+#     stops before pushing, fails, and lists the commands to push the branch from a clone with a token that has the
+#     'workflow' scope.
+#   - Pull requests it opens do not start other workflows; close and reopen the pull request to run the checks.
+
+name: Upstream sync
+
+on:
+  schedule:
+    - cron: '23 5 * * 1' # Mondays 05:23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: upstream-sync
+  cancel-in-progress: false
+
+env:
+  UPSTREAM_REPO: ferdium/ferdium-app
+  UPSTREAM_BRANCH: develop
+  FORK_BRANCH: develop
+  # The fork's recipes repository. The bump follows .gitmodules' URL; a warning is raised while that is not this one.
+  RECIPES_FORK_REPO: ${{ github.repository_owner }}/ferdium-recipes
+
+jobs:
+  app:
+    name: Pull request for upstream's develop
+    if: ${{ github.repository != 'ferdium/ferdium-app' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write        # push the sync branch
+      pull-requests: write   # open the pull request
+    steps:
+      - name: Check out the fork's branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.FORK_BRANCH }}
+          fetch-depth: 0
+      - name: Fetch upstream
+        run: |
+          set -euo pipefail
+          for n in 1 2 3 4; do
+            if git fetch --no-tags "https://github.com/$UPSTREAM_REPO.git" \
+                 "+refs/heads/$UPSTREAM_BRANCH:refs/remotes/upstream/$UPSTREAM_BRANCH"; then
+              exit 0
+            fi
+            echo "::warning::fetch attempt $n failed; retrying"
+            sleep $((n * 15))
+          done
+          echo "::error::Could not fetch $UPSTREAM_REPO"
+          exit 1
+      - name: Compare, push the sync branch and open the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          summary() { printf '%s\n' "$@" >> "$GITHUB_STEP_SUMMARY"; }
+          UP="$(git rev-parse "refs/remotes/upstream/$UPSTREAM_BRANCH")"
+          AHEAD="$(git rev-list --count "origin/$FORK_BRANCH..$UP")"
+          if [ "$AHEAD" -eq 0 ]; then
+            summary "Nothing to sync: $UPSTREAM_REPO@$UPSTREAM_BRANCH (${UP:0:12}) is already in $FORK_BRANCH."
+            exit 0
+          fi
+          OPEN="$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --base "$FORK_BRANCH" --limit 100 \
+                    --json headRefName,headRefOid,url \
+                    --jq "[.[] | select((.headRefName | startswith(\"sync/upstream-\")) and .headRefOid == \"$UP\")][0].url // empty")"
+          if [ -n "$OPEN" ]; then
+            summary "Upstream ${UP:0:12} already has an open sync pull request: $OPEN"
+            exit 0
+          fi
+          BRANCH="sync/upstream-$(date -u +%Y-%m-%d)"
+          if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null 2>&1; then
+            BRANCH="$BRANCH-$GITHUB_RUN_NUMBER"
+          fi
+          WORKFLOW_COMMITS="$(git log --format='- %h %s' "origin/$FORK_BRANCH..$UP" -- .github/workflows)"
+          if [ -n "$WORKFLOW_COMMITS" ]; then
+            summary "## Upstream sync needs a manual push" "" \
+              "$AHEAD upstream commit(s) are not in $FORK_BRANCH, and these change .github/workflows, which GITHUB_TOKEN may not push:" \
+              "" "$WORKFLOW_COMMITS" "" \
+              "From a clone whose credentials have the 'workflow' scope:" "" \
+              '```' \
+              "git fetch https://github.com/$UPSTREAM_REPO.git $UPSTREAM_BRANCH" \
+              "git push origin FETCH_HEAD:refs/heads/$BRANCH" \
+              "gh pr create --repo $GITHUB_REPOSITORY --base $FORK_BRANCH --head $BRANCH --title \"sync: upstream $UPSTREAM_BRANCH ${UP:0:12}\"" \
+              '```'
+            echo "::error::Upstream commits change .github/workflows; GITHUB_TOKEN cannot push them. See the run summary."
+            exit 1
+          fi
+          git push origin "$UP:refs/heads/$BRANCH"
+          BODY="$(printf '%s\n' \
+            "Upstream \`$UPSTREAM_REPO@$UPSTREAM_BRANCH\` is $AHEAD commit(s) ahead of \`$FORK_BRANCH\`; this branch is upstream's tip \`$UP\`." \
+            "" \
+            "Opened by the Upstream sync workflow. Review and merge by hand (a merge commit keeps the fork's history); resolve conflicts in the fork's changed files (.github, packaging, branding) in favour of the fork." \
+            "" \
+            "Checks do not start on pull requests opened by GITHUB_TOKEN: close and reopen this pull request to run them.")"
+          if ! gh pr create --repo "$GITHUB_REPOSITORY" --base "$FORK_BRANCH" --head "$BRANCH" \
+                 --title "sync: upstream $UPSTREAM_BRANCH ${UP:0:12} ($(date -u +%Y-%m-%d))" --body "$BODY"; then
+            summary "Branch \`$BRANCH\` was pushed but the pull request could not be opened." \
+              "Enable Settings > Actions > General > 'Allow GitHub Actions to create and approve pull requests', or open it by hand:" \
+              "https://github.com/$GITHUB_REPOSITORY/compare/$FORK_BRANCH...$BRANCH"
+            echo "::error::Pull request not opened (is 'Allow GitHub Actions to create and approve pull requests' enabled?)"
+            exit 1
+          fi
+          summary "Opened a pull request from \`$BRANCH\` ($AHEAD upstream commit(s))."
+
+  recipes:
+    name: Pull request for the recipes submodule
+    if: ${{ github.repository != 'ferdium/ferdium-app' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Check out the fork's branch (without submodules)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ env.FORK_BRANCH }}
+      - name: Compare the submodule with its repository's head and open the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          summary() { printf '%s\n' "$@" >> "$GITHUB_STEP_SUMMARY"; }
+          URL="$(git config -f .gitmodules --get submodule.recipes.url)"
+          BR="$(git config -f .gitmodules --get submodule.recipes.branch || echo main)"
+          norm() { printf '%s' "$1" | sed -E 's#\.git$##; s#/+$##' | tr '[:upper:]' '[:lower:]'; }
+          if [ "$(norm "$URL")" != "$(norm "https://github.com/$RECIPES_FORK_REPO")" ]; then
+            echo "::warning::.gitmodules points the recipes submodule at $URL, not https://github.com/$RECIPES_FORK_REPO; the bump follows $URL. Change .gitmodules to track the fork's recipes."
+          fi
+          NEW=""
+          for n in 1 2 3 4; do
+            if NEW="$(git ls-remote "$URL" "refs/heads/$BR" | cut -f1)" && [ -n "$NEW" ]; then break; fi
+            echo "::warning::ls-remote attempt $n failed; retrying"
+            sleep $((n * 15))
+          done
+          if [ -z "$NEW" ]; then echo "::error::Could not read $URL ($BR)"; exit 1; fi
+          CUR="$(git ls-tree HEAD recipes | awk '{print $3}')"
+          if [ "$CUR" = "$NEW" ]; then
+            summary "Recipes submodule is current: ${NEW:0:12} ($URL $BR)."
+            exit 0
+          fi
+          SHORT="${NEW:0:12}"
+          OPEN="$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --base "$FORK_BRANCH" --limit 100 \
+                    --json headRefName,url \
+                    --jq "[.[] | select(.headRefName | (startswith(\"sync/recipes-\") and endswith(\"-$SHORT\")))][0].url // empty")"
+          if [ -n "$OPEN" ]; then
+            summary "Recipes ${SHORT} already has an open pull request: $OPEN"
+            exit 0
+          fi
+          BRANCH="sync/recipes-$(date -u +%Y-%m-%d)-$SHORT"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git update-index --cacheinfo "160000,$NEW,recipes"
+          git commit -m "chore(recipes): bump the recipes submodule to $SHORT" -m "Source: $URL ($BR), previously ${CUR:0:12}."
+          git push origin "HEAD:refs/heads/$BRANCH"
+          BODY="$(printf '%s\n' \
+            "Moves the \`recipes\` submodule from \`$CUR\` to \`$NEW\` (head of \`$BR\` in $URL)." \
+            "" \
+            "Compare: ${URL%.git}/compare/$CUR...$NEW" \
+            "" \
+            "Opened by the Upstream sync workflow; checks do not start on pull requests opened by GITHUB_TOKEN, close and reopen to run them.")"
+          if ! gh pr create --repo "$GITHUB_REPOSITORY" --base "$FORK_BRANCH" --head "$BRANCH" \
+                 --title "chore(recipes): bump the recipes submodule to $SHORT" --body "$BODY"; then
+            summary "Branch \`$BRANCH\` was pushed but the pull request could not be opened." \
+              "Enable Settings > Actions > General > 'Allow GitHub Actions to create and approve pull requests', or open it by hand:" \
+              "https://github.com/$GITHUB_REPOSITORY/compare/$FORK_BRANCH...$BRANCH"
+            echo "::error::Pull request not opened (is 'Allow GitHub Actions to create and approve pull requests' enabled?)"
+            exit 1
+          fi
+          summary "Opened a pull request from \`$BRANCH\`."
