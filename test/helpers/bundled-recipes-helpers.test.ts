@@ -9,11 +9,11 @@ import {
 } from 'fs-extra';
 import {
   type BundledRecipe,
+  PLACEHOLDER_RECIPE_ICON,
   bundledRecipeIconUrl,
   featuredBundledRecipes,
   loadBundledRecipes,
   localRecipeIconUrl,
-  PLACEHOLDER_RECIPE_ICON,
   searchBundledRecipes,
 } from '../../src/helpers/bundled-recipes-helpers';
 
