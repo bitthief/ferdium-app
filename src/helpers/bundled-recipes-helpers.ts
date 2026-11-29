@@ -72,9 +72,14 @@ export const bundledRecipeIconUrl = (
   return pathExistsSync(file) ? pathToFileURL(file).href : null;
 };
 
+// Shown for a recipe whose build has no bundled icon, so that no icon is ever
+// fetched from the CDN: a plain grey rounded square.
+export const PLACEHOLDER_RECIPE_ICON =
+  'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2212%22%20fill%3D%22%239e9e9e%22%2F%3E%3C%2Fsvg%3E';
+
 /**
- * Replaces a CDN recipe icon URL with the bundled icon when the build has it;
- * any other URL is returned unchanged.
+ * Replaces a CDN recipe icon URL with the bundled icon, or with a placeholder
+ * when the build has none; any other URL is returned unchanged.
  */
 export const localRecipeIconUrl = (
   url: string,
@@ -84,5 +89,7 @@ export const localRecipeIconUrl = (
   if (!match) {
     return url;
   }
-  return bundledRecipeIconUrl(match[1], iconsDirectory) ?? url;
+  return (
+    bundledRecipeIconUrl(match[1], iconsDirectory) ?? PLACEHOLDER_RECIPE_ICON
+  );
 };

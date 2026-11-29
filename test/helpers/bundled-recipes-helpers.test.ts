@@ -13,6 +13,7 @@ import {
   featuredBundledRecipes,
   loadBundledRecipes,
   localRecipeIconUrl,
+  PLACEHOLDER_RECIPE_ICON,
   searchBundledRecipes,
 } from '../../src/helpers/bundled-recipes-helpers';
 
@@ -132,9 +133,9 @@ describe('bundled recipes', () => {
       );
     });
 
-    it('keeps the CDN URL when the build has no bundled icon', () => {
+    it('shows a placeholder when the build has no bundled icon', () => {
       expect(localRecipeIconUrl(cdnIcon('whatsapp'), icons)).toEqual(
-        cdnIcon('whatsapp'),
+        PLACEHOLDER_RECIPE_ICON,
       );
     });
 

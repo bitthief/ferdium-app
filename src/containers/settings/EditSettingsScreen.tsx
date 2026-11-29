@@ -415,6 +415,14 @@ class EditSettingsScreen extends Component<
 
     const useOriginalPassword = settingsData.lockedPassword === '';
 
+    // A lock without a password can never be opened again: the lock is only
+    // enabled when a password is stored, was set earlier in this session, or
+    // is being set now.
+    const hasLockPassword =
+      !useOriginalPassword ||
+      this.state.lockedPassword !== '' ||
+      Boolean(this.props.stores.settings.all.app.lockedPassword);
+
     this.setState({
       lockedPassword: useOriginalPassword ? '' : settingsData.lockedPassword,
     });
@@ -470,7 +478,8 @@ class EditSettingsScreen extends Component<
       wakeUpHibernationSplay: Boolean(settingsData.wakeUpHibernationSplay),
       predefinedTodoServer: settingsData.predefinedTodoServer,
       customTodoServer: settingsData.customTodoServer,
-      isLockingFeatureEnabled: Boolean(settingsData.isLockingFeatureEnabled),
+      isLockingFeatureEnabled:
+        Boolean(settingsData.isLockingFeatureEnabled) && hasLockPassword,
       useTouchIdToUnlock: Boolean(settingsData.useTouchIdToUnlock),
       inactivityLock: Number(settingsData.inactivityLock),
       scheduledDNDEnabled: Boolean(settingsData.scheduledDNDEnabled),
