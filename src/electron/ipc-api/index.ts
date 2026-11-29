@@ -9,6 +9,7 @@ import download from './download';
 import focusState from './focusState';
 import languageDetect from './languageDetect';
 import localServer from './localServer';
+import lockPassword from './lockPassword';
 import processManager from './processManager';
 import sessionStorage from './sessionStorage';
 import settings from './settings';
@@ -19,6 +20,7 @@ export default (params: {
   trayIcon: TrayIcon;
 }) => {
   settings(params);
+  lockPassword(params);
   sessionStorage();
   autoUpdate(params);
   appIndicator(params);

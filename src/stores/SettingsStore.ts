@@ -11,7 +11,7 @@ import {
   FILE_SYSTEM_SETTINGS_TYPES,
   LOCAL_SERVER,
 } from '../config';
-import { hash } from '../helpers/password-helpers';
+import { LOCK_PASSWORD_SET } from '../helpers/lock-password-helpers';
 import TypedStore from './lib/TypedStore';
 
 const debug = require('../preload-safe-debug')('Ferdium:SettingsStore');
@@ -211,12 +211,10 @@ export default class SettingsStore extends TypedStore {
     this._ensureMigrationAndMarkDone('password-hashing', () => {
       if (this.stores.settings.app.lockedPassword !== '') {
         const legacySettings = localStorage.getItem('app') || {};
-        this.actions.settings.update({
-          type: 'app',
-          data: {
-            lockedPassword: hash(String(legacySettings.lockedPassword)),
-          },
-        });
+        // The main process hashes and stores the lock password.
+        ipcRenderer
+          .invoke(LOCK_PASSWORD_SET, String(legacySettings.lockedPassword))
+          .catch(error => debug('Could not migrate the lock password', error));
       }
 
       debug('Migrated password-hashing settings');

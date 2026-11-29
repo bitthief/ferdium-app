@@ -29,7 +29,7 @@ import { APP_LOCALES, SPELLCHECKER_LOCALES } from '../../i18n/languages';
 import Form from '../../lib/Form';
 
 import { getSelectOptions } from '../../helpers/i18n-helpers';
-import { hash } from '../../helpers/password-helpers';
+import { LOCK_PASSWORD_SET } from '../../helpers/lock-password-helpers';
 import defaultUserAgent from '../../helpers/userAgent-helpers';
 
 import EditSettingsForm from '../../components/settings/settings/EditSettingsForm';
@@ -419,6 +419,14 @@ class EditSettingsScreen extends Component<
       lockedPassword: useOriginalPassword ? '' : settingsData.lockedPassword,
     });
 
+    // The main process hashes and stores a new lock password; the renderer
+    // never sees the stored hash (see src/electron/ipc-api/lockPassword.ts).
+    if (!useOriginalPassword) {
+      ipcRenderer
+        .invoke(LOCK_PASSWORD_SET, String(settingsData.lockedPassword))
+        .catch(error => debug('Could not set the lock password', error));
+    }
+
     const enableSystemTray = Boolean(settingsData.enableSystemTray);
     const trayDependencySatisfied = isMac || enableSystemTray;
     app.launchOnStartup({
@@ -464,9 +472,6 @@ class EditSettingsScreen extends Component<
       predefinedTodoServer: settingsData.predefinedTodoServer,
       customTodoServer: settingsData.customTodoServer,
       isLockingFeatureEnabled: Boolean(settingsData.isLockingFeatureEnabled),
-      lockedPassword: useOriginalPassword
-        ? this.props.stores.settings.all.app.lockedPassword
-        : hash(String(settingsData.lockedPassword)),
       useTouchIdToUnlock: Boolean(settingsData.useTouchIdToUnlock),
       inactivityLock: Number(settingsData.inactivityLock),
       scheduledDNDEnabled: Boolean(settingsData.scheduledDNDEnabled),
