@@ -7,11 +7,7 @@ import {
 } from 'react-intl';
 import { NavLink } from 'react-router-dom';
 import type { StoresProps } from '../../../@types/ferdium-components.types';
-import {
-  LIVE_FERDIUM_API,
-  LIVE_FRANZ_API,
-  LOCAL_SERVER,
-} from '../../../config';
+import { LIVE_FRANZ_API, LOCAL_SERVER } from '../../../config';
 import globalMessages from '../../../i18n/globalMessages';
 
 const messages = defineMessages({
@@ -62,21 +58,11 @@ interface IProps extends Partial<StoresProps>, WrappedComponentProps {
 @observer
 class SettingsNavigation extends Component<IProps> {
   handleLogout(): void {
-    const isUsingWithoutAccount =
-      this.props.stores!.settings.app.server === LOCAL_SERVER;
-
     // Remove current auth token
     localStorage.removeItem('authToken');
 
-    if (isUsingWithoutAccount) {
-      // Reset server back to Ferdium API
-      this.props.actions!.settings.update({
-        type: 'app',
-        data: {
-          server: LIVE_FERDIUM_API,
-        },
-      });
-    }
+    // The server setting is kept: logging out of the local server must not
+    // switch the app to a remote one. The welcome screen offers "change server".
     this.props.stores!.user.isLoggingOut = true;
 
     this.props.stores!.router.push('/auth/welcome');

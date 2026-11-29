@@ -7,7 +7,7 @@ import {
   defineMessages,
   injectIntl,
 } from 'react-intl';
-import { LIVE_FERDIUM_API, LIVE_FRANZ_API } from '../../config';
+import { LIVE_FERDIUM_API, LIVE_FRANZ_API, LOCAL_SERVER } from '../../config';
 import { url, required } from '../../helpers/validation-helpers';
 import globalMessages from '../../i18n/globalMessages';
 import Form from '../../lib/Form';
@@ -53,7 +53,7 @@ class ChangeServer extends Component<IProps> {
 
   franzServer: string = LIVE_FRANZ_API;
 
-  defaultServers: string[] = [LIVE_FERDIUM_API, LIVE_FRANZ_API];
+  defaultServers: string[] = [LOCAL_SERVER, LIVE_FERDIUM_API, LIVE_FRANZ_API];
 
   form: Form;
 
@@ -66,7 +66,8 @@ class ChangeServer extends Component<IProps> {
           label: this.props.intl.formatMessage(messages.label),
           value: this.props.server,
           options: [
-            { value: this.ferdiumServer, label: 'Ferdium (Default)' },
+            { value: LOCAL_SERVER, label: 'Without an account (Default)' },
+            { value: this.ferdiumServer, label: 'Ferdium' },
             { value: this.franzServer, label: 'Franz' },
             {
               value: this.defaultServers.includes(this.props.server)
