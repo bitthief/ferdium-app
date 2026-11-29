@@ -14,7 +14,6 @@ import {
   writeFileSync,
 } from 'fs-extra';
 import ms from 'ms';
-import tar from 'tar';
 
 import RecipeModel, { type IRecipe } from '../../models/Recipe';
 import RecipePreviewModel, {
@@ -28,6 +27,10 @@ import sleep from '../../helpers/async-helpers';
 import { SERVER_NOT_LOADED } from '../../config';
 import { userDataRecipesPath } from '../../environment-remote';
 import { asarRecipesPath } from '../../helpers/asar-helpers';
+import {
+  extractRecipeArchive,
+  isSafeRecipeId,
+} from '../../helpers/recipe-archive-helpers';
 import apiBase from '../apiBase';
 import {
   prepareAuthRequest,
@@ -445,6 +448,11 @@ export default class ServerApi {
   }
 
   async getRecipePackage(recipeId: string) {
+    // recipeId becomes a directory name below the recipes folder.
+    if (!isSafeRecipeId(recipeId)) {
+      throw new Error(`Invalid recipe id: ${JSON.stringify(recipeId)}`);
+    }
+
     const recipesDirectory = userDataRecipesPath();
     const recipeTempDirectory = join(recipesDirectory, 'temp', recipeId);
     const tempArchivePath = join(recipeTempDirectory, 'recipe.tar.gz');
@@ -474,20 +482,29 @@ export default class ServerApi {
 
     await sleep(ms('10ms'));
 
-    await tar.x({
-      file: archivePath,
-      cwd: recipeTempDirectory,
-      preservePaths: true,
-      unlink: true,
-      preserveOwner: false,
-      onwarn: x => debug('warn', recipeId, x),
-    });
+    try {
+      await extractRecipeArchive(String(archivePath), recipeTempDirectory, x =>
+        debug('warn', recipeId, x),
+      );
+    } catch (error) {
+      console.error('Recipe archive rejected', recipeId, error);
+      removeSync(recipeTempDirectory);
+      throw error;
+    }
 
     await sleep(ms('10ms'));
 
     const { id, defaultIcon } = readJsonSync(
       join(recipeTempDirectory, 'package.json'),
     );
+    // The id from the archive's package.json also becomes a directory name.
+    if (!isSafeRecipeId(id)) {
+      console.error('Recipe archive has an invalid id', recipeId, id);
+      removeSync(recipeTempDirectory);
+      throw new Error(
+        `Invalid recipe id in package.json: ${JSON.stringify(id)}`,
+      );
+    }
     const recipeDirectory = join(recipesDirectory, id);
     copySync(recipeTempDirectory, recipeDirectory);
     removeSync(recipeTempDirectory);
