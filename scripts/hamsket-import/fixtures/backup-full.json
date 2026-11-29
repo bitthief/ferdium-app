@@ -1,0 +1,86 @@
+[
+    {
+        "position": 5,
+        "type": "whatsapp",
+        "logo": "whatsapp.png",
+        "name": "Family chat",
+        "url": "https://web.whatsapp.com/",
+        "align": "right",
+        "notifications": false,
+        "muted": true,
+        "tabname": false,
+        "displayTabUnreadCounter": false,
+        "includeInGlobalUnreadCounter": false,
+        "trust": true,
+        "enabled": true,
+        "custom_js": "document.title = 'demo';\r\nconsole.log('whatsapp');",
+        "custom_css": "body { background: #101010; }",
+        "js_unread": "setInterval(() => hamsket.updateBadge(0), 3000);",
+        "custom_css_complex": true,
+        "passive_event_listeners": false,
+        "slowed_timers": false,
+        "userAgent": "Mozilla/5.0 (X11; Linux x86_64) DemoAgent/1.0",
+        "os_override": "linux",
+        "chrome_version": "120.0.0.0",
+        "futureOption": "kept-by-a-newer-hamsket"
+    },
+    {
+        "position": 1,
+        "type": "slack",
+        "logo": "slack.png",
+        "name": "Demo workspace",
+        "url": "https://acme-demo.slack.com/",
+        "align": "left",
+        "notifications": true,
+        "muted": false,
+        "enabled": true
+    },
+    {
+        "position": 2,
+        "type": "mattermost",
+        "logo": "mattermost.png",
+        "name": "Self-hosted chat",
+        "url": "https://chat.example.org/team",
+        "enabled": true
+    },
+    {
+        "position": 3,
+        "type": "custom",
+        "logo": "https://example.org/icon.png",
+        "name": "Büro Café 日本",
+        "url": "https://intranet.example.org/portal",
+        "custom_css": ".header { display: none; }"
+    },
+    {
+        "position": 4,
+        "type": "futureapp",
+        "name": "Unknown thing",
+        "url": "https://future.example.net/",
+        "zoomLevel": 2
+    },
+    {
+        "position": 9,
+        "type": "protonmail",
+        "name": "Mail",
+        "url": "https://account.proton.me/login",
+        "enabled": false
+    },
+    {
+        "position": 7,
+        "type": "workplace",
+        "name": "Company wall",
+        "url": "https://example-co.facebook.com/"
+    },
+    {
+        "position": 8,
+        "type": "Element",
+        "name": "Matrix",
+        "url": "https://matrix.example.org/"
+    },
+    {
+        "position": 5,
+        "type": "gmail",
+        "name": "Inbox (tie with position 5)",
+        "url": "https://mail.google.com/mail/?labs=0"
+    }
+]
