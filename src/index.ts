@@ -1,5 +1,8 @@
 /* eslint-disable import/first */
 
+// First of all: console output and uncaught exceptions are made safe for a
+// console that has gone away (see src/electron/streamGuard.ts)
+import './electron/exception';
 import { EventEmitter } from 'node:events';
 import { join } from 'node:path';
 import {
@@ -45,10 +48,10 @@ import { ifUndefined } from './jsUtils';
 
 import Settings from './electron/Settings';
 import handleDeepLink, { getDeepLinkFromArgs } from './electron/deepLinking';
-import './electron/exception';
 // eslint-disable-next-line import/no-cycle
 import ipcApi from './electron/ipc-api';
 import { stopLocalServer } from './electron/ipc-api/localServer';
+import { gpuSwitchesToAppend } from './electron/gpuSwitches';
 import { installPermissionHandlers } from './electron/permissionHandlers';
 import { popupWindowOptions } from './electron/popupWindowOptions';
 import {
@@ -111,8 +114,10 @@ const MAIN_WINDOW_MINIMUM = { width: 600, height: 500 };
 const WINDOW_STATE_SAVE_DELAY = ms('1s');
 // Time the shutdown gives the steps that take time (server, sessions)
 const SHUTDOWN_FLUSH_TIMEOUT = ms('3s');
-// Time the app gets to quit by itself once a shutdown it did not choose is
-// through its steps; after that the process exits
+// Time the app gets to quit by itself once the steps are through; the process
+// exits at the latest this long after the steps' own time, whatever the
+// shutdown is waiting for (SHUTDOWN_FLUSH_TIMEOUT + SHUTDOWN_EXIT_TIMEOUT from
+// the start of the shutdown, for every way out)
 const SHUTDOWN_EXIT_TIMEOUT = ms('5s');
 
 // Every session the app created: their cookies and storage are flushed at
@@ -141,12 +146,6 @@ const flushSessions = async (): Promise<void> => {
   );
 };
 
-// A shutdown the user did not ask for in the app (`--quit`, the end of the OS
-// session, a signal, a close sent from outside) asks no question
-let quitWithoutAsking = false;
-// Armed once: the process exits when such a shutdown does not end the app
-let hardExitTimer: ReturnType<typeof setTimeout> | undefined;
-
 // The one way out (src/electron/shutdown.ts). Settings are written when they
 // change (src/electron/Settings.ts), so what is left in memory is the window
 // state, the internal server with its database and what the sessions have not
@@ -165,15 +164,18 @@ const shutdown = createShutdown({
   quit: () => {
     willQuitApp = true;
     app.quit();
-    if (quitWithoutAsking) {
-      hardExitTimer ??= setTimeout(() => app.exit(0), SHUTDOWN_EXIT_TIMEOUT);
-    }
   },
+  // Armed when the shutdown starts, for the user's own quit as well: the
+  // window state is written before that and the server and sessions get
+  // their time first, so what is cut off here is only a hang
+  exitAfterMs: SHUTDOWN_FLUSH_TIMEOUT + SHUTDOWN_EXIT_TIMEOUT,
+  exit: () => app.exit(0),
   log: debug,
 });
 
+// A shutdown the user did not ask for in the app (`--quit`, the end of the OS
+// session, a signal, a close sent from outside) asks no question
 const requestShutdown = (reason: string): void => {
-  quitWithoutAsking = true;
   willQuitApp = true;
   shutdown.run(reason).catch(error => {
     console.error('Shutdown failed, exiting', error);
@@ -320,14 +322,24 @@ if (gotTheLock) {
 }
 
 // Disable GPU acceleration
-if (
-  !retrieveSettingValue(
+const isGPUAccelerationEnabled = Boolean(
+  retrieveSettingValue(
     'enableGPUAcceleration',
     DEFAULT_APP_SETTINGS.enableGPUAcceleration,
-  )
-) {
+  ),
+);
+if (!isGPUAccelerationEnabled) {
   debug('Disable GPU Acceleration');
   app.disableHardwareAcceleration();
+}
+
+// The fork's GPU switches (src/electron/gpuSwitches.ts), only with hardware
+// acceleration on and never over a switch given on the command line
+for (const name of gpuSwitchesToAppend({
+  hardwareAcceleration: isGPUAccelerationEnabled,
+  hasSwitch: switchName => app.commandLine.hasSwitch(switchName),
+})) {
+  app.commandLine.appendSwitch(name);
 }
 
 const webRTCIPHandlingPolicy = retrieveSettingValue(

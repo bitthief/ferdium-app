@@ -157,6 +157,66 @@ describe('createShutdown', () => {
     expect(quit).toHaveBeenCalledTimes(1);
     expect(shutdown.state).toBe('done');
   });
+
+  it('exits at the hard bound when the quit does not end the app', async () => {
+    const exit = jest.fn();
+    // The app's quit does nothing visible here: a window that does not close
+    const quit = jest.fn();
+    const shutdown = createShutdown({
+      flushSync: [],
+      flushAsync: [() => new Promise<void>(() => {})],
+      timeoutMs: 3000,
+      quit,
+      exitAfterMs: 8000,
+      exit,
+      log: jest.fn(),
+    });
+
+    const done = shutdown.run('quit');
+    jest.advanceTimersByTime(3000);
+    await done;
+    expect(quit).toHaveBeenCalledTimes(1);
+    expect(exit).not.toHaveBeenCalled();
+
+    jest.advanceTimersByTime(4999);
+    expect(exit).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(1);
+    expect(exit).toHaveBeenCalledTimes(1);
+  });
+
+  it('arms the hard bound once, at the start, for every way out', async () => {
+    const exit = jest.fn();
+    const shutdown = createShutdown({
+      flushSync: [],
+      flushAsync: [],
+      timeoutMs: 3000,
+      quit: jest.fn(),
+      exitAfterMs: 8000,
+      exit,
+      log: jest.fn(),
+    });
+
+    await shutdown.run('quit');
+    jest.advanceTimersByTime(6000);
+    // Asked again after it is through: no second, later deadline
+    await shutdown.run('quit-switch');
+    jest.advanceTimersByTime(2000);
+    expect(exit).toHaveBeenCalledTimes(1);
+    jest.advanceTimersByTime(60_000);
+    expect(exit).toHaveBeenCalledTimes(1);
+  });
+
+  it('has no deadline unless one is given', async () => {
+    const shutdown = createShutdown({
+      flushSync: [],
+      flushAsync: [],
+      timeoutMs: 3000,
+      quit: jest.fn(),
+      log: jest.fn(),
+    });
+    await shutdown.run('quit');
+    expect(jest.getTimerCount()).toBe(0);
+  });
 });
 
 describe('createCloseOrigin', () => {
