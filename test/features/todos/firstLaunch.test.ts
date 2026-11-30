@@ -122,7 +122,7 @@ describe('TodoStore._firstLaunchReaction', () => {
   it('settles on a fresh profile, through the start counter and a user toggle', () => {
     const store = new TodoStore();
     const stats = observable({ appStarts: 0 });
-    store.stores = { settings: { all: { stats } } };
+    store.stores = { settings: { stats } };
     let runs = 0;
     const dispose = autorun(() => {
       runs += 1;
@@ -157,12 +157,44 @@ describe('TodoStore._firstLaunchReaction', () => {
     });
     const store = new TodoStore();
     store.stores = {
-      settings: { all: { stats: observable({ appStarts: 2 }) } },
+      settings: { stats: observable({ appStarts: 2 }) },
     };
     const dispose = autorun(() => store._firstLaunchReaction());
 
     expect(store.settings.isTodosPanelVisible).toBe(true);
     dispose();
     expect(converged()).toBe(true);
+  });
+  test('ignores changes in the other settings groups (only the start counter re-runs it)', () => {
+    const store = new TodoStore();
+    const groups = observable({
+      stats: { appStarts: 0 },
+      service: { activeService: 'a' },
+    });
+    store.stores = {
+      settings: {
+        get stats() {
+          return groups.stats;
+        },
+        get all() {
+          return { stats: groups.stats, service: groups.service };
+        },
+      },
+    };
+    let runs = 0;
+    const dispose = autorun(() => {
+      runs += 1;
+      store._firstLaunchReaction();
+    });
+    const before = runs;
+    runInAction(() => {
+      groups.service = { activeService: 'b' };
+    });
+    expect(runs).toBe(before);
+    runInAction(() => {
+      groups.stats = { appStarts: 1 };
+    });
+    expect(runs).toBe(before + 1);
+    dispose();
   });
 });

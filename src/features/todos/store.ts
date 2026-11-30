@@ -299,7 +299,9 @@ export default class TodoStore extends FeatureStore {
     // object, so a run that writes what it observes starts the next one. On
     // a fresh profile the start counter's run did that a hundred times
     // ("Reaction doesn't converge ... Reaction[_firstLaunchReaction]")
-    const { appStarts } = this.stores.settings.all.stats;
+    // stats alone, not settings.all: that computed spans every settings group,
+    // so a service switch would re-run this and undo the operator's own toggle
+    const { appStarts } = this.stores.settings.stats;
 
     untracked(() => {
       const changes = firstLaunchTodosSettings(this.settings, appStarts);
