@@ -47,8 +47,9 @@ async function ensureDB(dbPath: string): Promise<void> {
 let started = false;
 
 /**
- * Stops the HTTP server and closes the database. Requests in flight may
- * finish, idle connections are dropped; the caller bounds the wait.
+ * Stops the HTTP server and closes the database; it returns once the database
+ * is closed. Requests in flight may finish, idle connections are dropped; the
+ * caller bounds the wait.
  */
 export const stopServer = async (): Promise<void> => {
   if (!started) {
@@ -61,8 +62,19 @@ export const stopServer = async (): Promise<void> => {
     httpServer.close(() => resolve());
     httpServer.closeIdleConnections();
   });
-  // Closes every connection of the pool (the sqlite file handle)
-  fold.ioc.use('Adonis/Src/Database').close();
+  // Closes every connection of the pool (the sqlite file handle). The
+  // manager's own close() does the same but drops the promises, so each
+  // connection is taken out of the pool and closed here, and waited for.
+  const pool: Record<string, { close: () => Promise<void> }> = fold.ioc.use(
+    'Adonis/Src/Database',
+  )._connectionPools;
+  await Promise.all(
+    Object.keys(pool).map(name => {
+      const connection = pool[name];
+      Reflect.deleteProperty(pool, name);
+      return connection.close();
+    }),
+  );
 };
 
 export const server = async (userPath: string, port: number, token: string) => {

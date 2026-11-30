@@ -22,7 +22,10 @@ export interface ShutdownOptions {
   /** Steps that may take time; together they get `timeoutMs`. */
   flushAsync: Step[];
   timeoutMs: number;
-  /** Called once, when the steps are done or the time is up. */
+  /**
+   * Called when the steps are done or the time is up, and again for every
+   * request that comes after that.
+   */
   quit: (reason: string) => void;
   log: (...args: unknown[]) => void;
 }
@@ -30,7 +33,11 @@ export interface ShutdownOptions {
 export interface Shutdown {
   readonly state: ShutdownState;
   readonly reason: string | undefined;
-  /** Starts the shutdown; every later call returns the first one's promise. */
+  /**
+   * Starts the shutdown. A call while it is under way returns the same
+   * promise. A call after it is through means the app is still there (its
+   * quit was cancelled): the steps are not repeated, `quit` is called again.
+   */
   run: (reason: string) => Promise<void>;
 }
 
@@ -41,6 +48,11 @@ export const createShutdown = (options: ShutdownOptions): Shutdown => {
   let pending: Promise<void> | undefined;
 
   const run = (why: string): Promise<void> => {
+    if (state === 'done') {
+      log('Shutdown requested again:', why);
+      options.quit(why);
+      return Promise.resolve();
+    }
     if (pending) {
       return pending;
     }

@@ -26,9 +26,11 @@ licence. Upstream's name and logo belong to the Ferdium project.
   fork's releases.
 - **Ending the app from outside.** `Ferdium --quit` ends the running instance without a question and exits with
   code 0 when none runs. The end of the operating system session, a termination signal and a close sent to the
-  window from outside (`taskkill` without `/F`) go the same way: the window state is saved, the sessions are flushed,
-  the internal server and its database are closed, then the app quits. The window state is also saved a second
-  after every move or resize.
+  window from outside (`taskkill` without `/F`) go the same way: the window state is saved at once, then within
+  three seconds the sessions are flushed and the internal server is stopped and its database closed (the app waits
+  for the close), then the app quits. At the end of a Windows session only the first step is reliable: Windows may
+  end the process before the flush and the close are through. The window state is also saved a second after every
+  move or resize, so it does not depend on the end either.
 - **Internal server.** It listens on `127.0.0.1` only and answers only requests addressed to that host and port.
 - **Supply chain.** Every workflow action is pinned to a commit SHA; Dependabot updates actions, npm packages and the
   recipes submodule; CodeQL, dependency review, OpenSSF Scorecard, gitleaks on new commits and a report-only

@@ -1,5 +1,6 @@
 import {
   defaultWindowBounds,
+  maximizedStateAfterMinimize,
   resolveWindowBounds,
 } from '../../src/electron/windowUtils';
 
@@ -66,5 +67,39 @@ describe('resolveWindowBounds', () => {
     expect(resolveWindowBounds(reset, defaults, onScreen)).toStrictEqual(
       defaults,
     );
+  });
+});
+
+describe('maximizedStateAfterMinimize', () => {
+  const saved = { x: 40, y: 60, width: 1200, height: 700, isMaximized: false };
+
+  it('marks a window closed while minimized as maximized when it was', () => {
+    expect(maximizedStateAfterMinimize(saved, true, true)).toStrictEqual({
+      ...saved,
+      isMaximized: true,
+    });
+  });
+
+  it('adds the flag to a state without one', () => {
+    const withoutFlag = { width: 1200, height: 700 };
+    expect(maximizedStateAfterMinimize(withoutFlag, true, true)).toStrictEqual({
+      width: 1200,
+      height: 700,
+      isMaximized: true,
+    });
+  });
+
+  it('changes nothing for a window that was not minimized at its close', () => {
+    expect(maximizedStateAfterMinimize(saved, false, true)).toBeUndefined();
+  });
+
+  it('changes nothing for a window that was not maximized before', () => {
+    expect(maximizedStateAfterMinimize(saved, true, false)).toBeUndefined();
+  });
+
+  it('changes nothing when the state already says maximized', () => {
+    expect(
+      maximizedStateAfterMinimize({ ...saved, isMaximized: true }, true, true),
+    ).toBeUndefined();
   });
 });

@@ -51,6 +51,22 @@ export function defaultWindowBounds(workArea: Bounds, minimum: Size): Bounds {
 }
 
 /**
+ * The state to write instead of the saved one when the window was closed
+ * while minimized: a minimized window does not report that it was maximized,
+ * so the saved state says it was not. `undefined` when nothing is to change.
+ */
+export function maximizedStateAfterMinimize<T extends Record<string, unknown>>(
+  saved: T,
+  closedMinimized: boolean,
+  wasMaximized: boolean,
+): T | undefined {
+  if (!closedMinimized || !wasMaximized || saved.isMaximized === true) {
+    return undefined;
+  }
+  return { ...saved, isMaximized: true };
+}
+
+/**
  * The saved window state, or the default when there is none to use: nothing
  * saved yet, a position on no current display, or the state the window state
  * library hands back after it dropped a window that no longer fits a display

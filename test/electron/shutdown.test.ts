@@ -64,12 +64,55 @@ describe('createShutdown', () => {
     const second = shutdown.run('session-end');
     expect(second).toBe(first);
     await first;
-    await shutdown.run('quit');
 
     expect(flush).toHaveBeenCalledTimes(2);
     expect(quit).toHaveBeenCalledTimes(1);
     expect(quit).toHaveBeenCalledWith('SIGTERM');
     expect(shutdown.reason).toBe('SIGTERM');
+  });
+
+  it('quits again, without the steps, when asked after it is through', async () => {
+    const flush = jest.fn();
+    const quit = jest.fn();
+    const shutdown = createShutdown({
+      flushSync: [flush],
+      flushAsync: [flush],
+      timeoutMs: 3000,
+      quit,
+      log: jest.fn(),
+    });
+
+    await shutdown.run('quit');
+    expect(quit).toHaveBeenCalledTimes(1);
+
+    // The quit was cancelled and the app is still there
+    await shutdown.run('quit-switch');
+    await shutdown.run('SIGTERM');
+
+    expect(flush).toHaveBeenCalledTimes(2);
+    expect(quit).toHaveBeenCalledTimes(3);
+    expect(quit).toHaveBeenNthCalledWith(2, 'quit-switch');
+    expect(quit).toHaveBeenNthCalledWith(3, 'SIGTERM');
+    expect(shutdown.state).toBe('done');
+    expect(shutdown.reason).toBe('quit');
+  });
+
+  it('does not quit again while the steps are under way', async () => {
+    const quit = jest.fn();
+    const shutdown = createShutdown({
+      flushSync: [],
+      flushAsync: [() => Promise.resolve()],
+      timeoutMs: 3000,
+      quit,
+      log: jest.fn(),
+    });
+
+    const first = shutdown.run('quit');
+    shutdown.run('quit-switch');
+    expect(quit).not.toHaveBeenCalled();
+
+    await first;
+    expect(quit).toHaveBeenCalledTimes(1);
   });
 
   it('quits when a step fails', async () => {

@@ -17,7 +17,12 @@ import {
 import { initialize } from 'electron-react-titlebar/main';
 import { setupWebAuthn } from 'electron-webauthn-linux';
 import windowStateKeeper from 'electron-window-state';
-import { emptyDirSync, ensureFileSync } from 'fs-extra';
+import {
+  emptyDirSync,
+  ensureFileSync,
+  readJsonSync,
+  writeJsonSync,
+} from 'fs-extra';
 import { debounce } from 'lodash';
 import minimist from 'minimist';
 import ms from 'ms';
@@ -61,6 +66,7 @@ import {
 } from './electron/webviewGuards';
 import isPositionValid, {
   defaultWindowBounds,
+  maximizedStateAfterMinimize,
   resolveWindowBounds,
 } from './electron/windowUtils';
 import { mainIpcHandler as basicAuthHandler } from './features/basicAuth';
@@ -138,6 +144,8 @@ const flushSessions = async (): Promise<void> => {
 // A shutdown the user did not ask for in the app (`--quit`, the end of the OS
 // session, a signal, a close sent from outside) asks no question
 let quitWithoutAsking = false;
+// Armed once: the process exits when such a shutdown does not end the app
+let hardExitTimer: ReturnType<typeof setTimeout> | undefined;
 
 // The one way out (src/electron/shutdown.ts). Settings are written when they
 // change (src/electron/Settings.ts), so what is left in memory is the window
@@ -152,11 +160,13 @@ const shutdown = createShutdown({
   ],
   flushAsync: [stopLocalServer, flushSessions],
   timeoutMs: SHUTDOWN_FLUSH_TIMEOUT,
+  // Also called for a request that comes after the shutdown is through (the
+  // quit was cancelled and the app is still there)
   quit: () => {
     willQuitApp = true;
     app.quit();
     if (quitWithoutAsking) {
-      setTimeout(() => app.exit(0), SHUTDOWN_EXIT_TIMEOUT);
+      hardExitTimer ??= setTimeout(() => app.exit(0), SHUTDOWN_EXIT_TIMEOUT);
     }
   },
   log: debug,
@@ -165,7 +175,10 @@ const shutdown = createShutdown({
 const requestShutdown = (reason: string): void => {
   quitWithoutAsking = true;
   willQuitApp = true;
-  shutdown.run(reason);
+  shutdown.run(reason).catch(error => {
+    console.error('Shutdown failed, exiting', error);
+    app.exit(0);
+  });
 };
 
 // Termination signals (SIGINT and SIGHUP also exist for a console on Windows)
@@ -561,7 +574,31 @@ const createWindow = () => {
   ]) {
     (mainWindow as EventEmitter).on(windowEvent, saveWindowStateSoon);
   }
-  mainWindow.on('closed', () => saveWindowStateSoon.cancel());
+
+  // The library writes its state when the window has closed (its listener was
+  // added above, so it runs first). A window closed while minimized is saved
+  // as not maximized: the flag kept at `minimize` is written over that.
+  let closedMinimized = false;
+  mainWindow.on('close', () => {
+    closedMinimized = Boolean(mainWindow?.isMinimized());
+  });
+  mainWindow.on('closed', () => {
+    saveWindowStateSoon.cancel();
+    try {
+      const stateFile = userDataPath('window-state.json');
+      const state = maximizedStateAfterMinimize(
+        readJsonSync(stateFile),
+        closedMinimized,
+        // @ts-expect-error Property 'wasMaximized' does not exist on type 'App'.
+        Boolean(app.wasMaximized),
+      );
+      if (state) {
+        writeJsonSync(stateFile, state);
+      }
+    } catch (error) {
+      debug('Window state not corrected', error);
+    }
+  });
 
   // The operating system ends the session (log off, shut down, restart, an
   // installer through the Restart Manager). The question may still be
