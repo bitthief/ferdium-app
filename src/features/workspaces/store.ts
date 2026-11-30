@@ -1,5 +1,6 @@
 import { action, computed, makeObservable, observable } from 'mobx';
 import localStorage from 'mobx-localstorage';
+import { moveDisplayedEntry } from '../../helpers/reorder-helpers';
 import matchRoute from '../../helpers/routing-helpers';
 import { createReactions } from '../../stores/lib/Reaction';
 import { createActionBindings } from '../utils/ActionBinding';
@@ -282,9 +283,22 @@ export default class WorkspacesStore extends FeatureStore {
       return;
     }
 
-    const { services = [] } = this.activeWorkspace;
-    // Move services from the old to the new position
-    services.splice(newIndex, 0, services.splice(oldIndex, 1)[0]);
+    // The indices count the tabs shown, which leave out the entries of the
+    // workspace's list that are not services: the "keep loaded" marker and ids
+    // of services that are gone. Map them onto the list; the workspace's own
+    // order is all that changes (the services' global order is not touched)
+    const { services } = this.activeWorkspace;
+    const reordered = moveDisplayedEntry(
+      services,
+      this.stores.services.allDisplayed.map(service => service.id),
+      oldIndex,
+      newIndex,
+    );
+    if (!reordered) {
+      return;
+    }
+    // @ts-expect-error Property 'replace' does not exist on type 'string[]'.
+    services.replace(reordered);
     await updateWorkspaceRequest.execute(this.activeWorkspace).promise;
   };
 

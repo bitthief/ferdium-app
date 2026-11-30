@@ -1,11 +1,10 @@
-import { action, computed, makeObservable, observable } from 'mobx';
+import { action, computed, makeObservable, observable, untracked } from 'mobx';
 import localStorage from 'mobx-localstorage';
 import type { Webview } from 'react-electron-web-view';
 import type { Actions } from '../../actions/lib/actions';
 
 import {
   CUSTOM_TODO_SERVICE,
-  DEFAULT_IS_TODO_FEATURE_ENABLED_BY_USER,
   DEFAULT_TODOS_VISIBLE,
   DEFAULT_TODOS_WIDTH,
   TODOS_MIN_WIDTH,
@@ -21,6 +20,7 @@ import { createActionBindings } from '../utils/ActionBinding';
 import FeatureStore from '../utils/FeatureStore';
 import { todoActions } from './actions';
 import { IPC, TODOS_ROUTES } from './constants';
+import { firstLaunchTodosSettings } from './firstLaunch';
 
 const debug = require('../../preload-safe-debug')(
   'Ferdium:feature:todos:store',
@@ -294,24 +294,21 @@ export default class TodoStore extends FeatureStore {
   };
 
   _firstLaunchReaction = () => {
-    const { stats } = this.stores.settings.all;
+    // Runs again only when the start count changes. The todos settings are
+    // read untracked: this reaction writes them, and each write stores a new
+    // object, so a run that writes what it observes starts the next one. On
+    // a fresh profile the start counter's run did that a hundred times
+    // ("Reaction doesn't converge ... Reaction[_firstLaunchReaction]")
+    // stats alone, not settings.all: that computed spans every settings group,
+    // so a service switch would re-run this and undo the operator's own toggle
+    const { appStarts } = this.stores.settings.stats;
 
-    if (this.settings.isFeatureEnabledByUser === undefined) {
-      this._updateSettings({
-        isFeatureEnabledByUser: DEFAULT_IS_TODO_FEATURE_ENABLED_BY_USER,
-      });
-    }
-
-    // Hide todos layer on first app start but show on second
-    if (stats.appStarts <= 1) {
-      this._updateSettings({
-        isTodosPanelVisible: false,
-      });
-    } else if (stats.appStarts <= 2) {
-      this._updateSettings({
-        isTodosPanelVisible: true,
-      });
-    }
+    untracked(() => {
+      const changes = firstLaunchTodosSettings(this.settings, appStarts);
+      if (changes) {
+        this._updateSettings(changes);
+      }
+    });
   };
 
   _routeCheckReaction = () => {

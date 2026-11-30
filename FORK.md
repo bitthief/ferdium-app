@@ -41,6 +41,38 @@ licence. Upstream's name and logo belong to the Ferdium project.
 - **Upstream sync.** `sync-upstream.yml` opens a pull request each week when upstream's `develop` or the recipes
   repository has moved on. Nothing is merged automatically.
 
+## Changes in 7.2.7
+
+The last round after the first real use of 7.2.6.
+
+- **Dragging a service inside a workspace moves that service.** The tab bar hands the drag over as tab positions, and
+  a workspace's stored list can hold entries that are not tabs: the "keep loaded" marker and ids of services that are
+  gone. Where such an entry stood in front of the dragged tab, the positions were applied to the stored list as they
+  were, so the neighbour moved instead (with the marker first in the list, dragging a service up moved the one above
+  it). The drag is now mapped onto the stored list by the services themselves: exactly the dragged service moves, in
+  front of the tab it is dropped on when dragged up and behind it when dragged down, and every other entry keeps its
+  order. A workspace keeps its own order, saved with the workspace as before; the order of the services outside it
+  and of the other workspaces is not touched. Without a workspace the same mapping is used for the hidden disabled
+  services (that path was already right).
+- **The GPU switches are settings.** Settings > Advanced shows, under "Enable GPU Acceleration", one toggle for each of
+  the four switches 7.2.6 added (all on, as before; they count only with acceleration on), and two more, off by
+  default: `enable-zero-copy` (rasterizes straight into GPU memory; chrome://gpu lists it, a speed gain is not
+  measured) and "Keep services at full speed while Ferdium is in the background" (`disable-renderer-backgrounding`,
+  `disable-background-timer-throttling`, `disable-backgrounding-occluded-windows`: no lowered priority and no
+  throttled timers while minimised, in the tray or covered, at the cost of CPU and battery; minimised, a 100 ms timer
+  in the main window ran 6 times in 5 seconds without it and 50 times with it). Every name is checked against the
+  shipped Electron binary, and chrome://gpu shows the switches in use on its "Command Line" row. A change to any of
+  them, or to "Enable GPU Acceleration" itself, offers the restart, which upstream did not do for the latter. A switch
+  given on the command line still wins over the setting.
+- **No MobX warning on a fresh profile.** The todos feature's first-start reaction read the todos settings it wrote;
+  each write stores a new object, so once the start counter moved it ran itself a hundred times ("Reaction doesn't
+  converge ... Reaction[_firstLaunchReaction]"). It now follows the start counter only and writes only what differs.
+  The panel is still hidden on the first start and shown on the second, and opening it during the first start no
+  longer gets undone.
+- Not changed: "Keep this workspace loaded" is stored as the marker in the workspace's service list by design (the
+  server keeps a workspace's name and service list only), so the marker is the setting. The `findDOMNode` warning
+  comes from the drag library (react-sortable-hoc 2.0.0) and goes only with a different library.
+
 ## Changes in 7.2.6
 
 The first four fix what the first real use of 7.2.5 showed; the first three are in upstream as well (as of the fork's

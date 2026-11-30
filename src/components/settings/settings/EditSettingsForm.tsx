@@ -290,6 +290,11 @@ const messages = defineMessages({
     id: 'settings.app.restartRequired',
     defaultMessage: 'Changes require restart',
   },
+  gpuSwitchesInfo: {
+    id: 'settings.app.gpuSwitchesInfo',
+    defaultMessage:
+      'Services that stay blank, flicker or crash after a change here: turn the switch off again, or turn off GPU acceleration.',
+  },
   servicesUpdated: {
     id: 'infobar.servicesUpdated',
     defaultMessage: 'Your services have been updated.',
@@ -1138,6 +1143,21 @@ class EditSettingsForm extends Component<IProps, IState> {
                 </H2>
 
                 <Toggle {...form.$('enableGPUAcceleration').bind()} />
+                {form.$('enableGPUAcceleration').value && (
+                  <div className="settings__settings-group">
+                    <Toggle {...form.$('gpuIgnoreBlocklist').bind()} />
+                    <Toggle
+                      {...form.$('gpuDisableDriverBugWorkarounds').bind()}
+                    />
+                    <Toggle {...form.$('gpuRasterization').bind()} />
+                    <Toggle {...form.$('gpuNativeMemoryBuffers').bind()} />
+                    <Toggle {...form.$('gpuZeroCopy').bind()} />
+                    <p className="settings__help indented__help">
+                      {intl.formatMessage(messages.gpuSwitchesInfo)}
+                    </p>
+                  </div>
+                )}
+                <Toggle {...form.$('noBackgroundThrottling').bind()} />
                 <Toggle {...form.$('enableGlobalHideShortcut').bind()} />
                 <p className="settings__help indented__help">
                   {intl.formatMessage(messages.appRestartRequired)}

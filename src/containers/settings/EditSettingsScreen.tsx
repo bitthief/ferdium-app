@@ -24,6 +24,7 @@ import {
   WEBVIEW_PADDING_SIZES,
   getI18nConfigObjects,
 } from '../../config';
+import { COMMAND_LINE_TOGGLES } from '../../electron/gpuSwitches';
 import { isMac } from '../../environment';
 import { APP_LOCALES, SPELLCHECKER_LOCALES } from '../../i18n/languages';
 import Form from '../../lib/Form';
@@ -330,6 +331,34 @@ const messages = defineMessages({
     id: 'settings.app.form.enableGPUAcceleration',
     defaultMessage: 'Enable GPU Acceleration',
   },
+  gpuIgnoreBlocklist: {
+    id: 'settings.app.form.gpuIgnoreBlocklist',
+    defaultMessage:
+      'Use the GPU even where Chromium lists its driver as unsafe (ignore-gpu-blocklist)',
+  },
+  gpuDisableDriverBugWorkarounds: {
+    id: 'settings.app.form.gpuDisableDriverBugWorkarounds',
+    defaultMessage:
+      "Leave out Chromium's GPU driver bug workarounds (disable-gpu-driver-bug-workarounds)",
+  },
+  gpuRasterization: {
+    id: 'settings.app.form.gpuRasterization',
+    defaultMessage: 'Rasterize on the GPU (enable-gpu-rasterization)',
+  },
+  gpuNativeMemoryBuffers: {
+    id: 'settings.app.form.gpuNativeMemoryBuffers',
+    defaultMessage:
+      'Native GPU memory buffers (enable-native-gpu-memory-buffers)',
+  },
+  gpuZeroCopy: {
+    id: 'settings.app.form.gpuZeroCopy',
+    defaultMessage: 'Raster straight into GPU memory (enable-zero-copy)',
+  },
+  noBackgroundThrottling: {
+    id: 'settings.app.form.noBackgroundThrottling',
+    defaultMessage:
+      'Keep services at full speed while Ferdium is in the background (more CPU and battery)',
+  },
   enableGlobalHideShortcut: {
     id: 'settings.app.form.enableGlobalHideShortcut',
     defaultMessage: 'Enable Global shortcut to hide Ferdium',
@@ -486,6 +515,14 @@ class EditSettingsScreen extends Component<
       scheduledDNDStart: settingsData.scheduledDNDStart,
       scheduledDNDEnd: settingsData.scheduledDNDEnd,
       enableGPUAcceleration: Boolean(settingsData.enableGPUAcceleration),
+      gpuIgnoreBlocklist: Boolean(settingsData.gpuIgnoreBlocklist),
+      gpuDisableDriverBugWorkarounds: Boolean(
+        settingsData.gpuDisableDriverBugWorkarounds,
+      ),
+      gpuRasterization: Boolean(settingsData.gpuRasterization),
+      gpuNativeMemoryBuffers: Boolean(settingsData.gpuNativeMemoryBuffers),
+      gpuZeroCopy: Boolean(settingsData.gpuZeroCopy),
+      noBackgroundThrottling: Boolean(settingsData.noBackgroundThrottling),
       downloadFolderPath: String(settingsData.downloadFolderPath),
       enableGlobalHideShortcut: Boolean(settingsData.enableGlobalHideShortcut),
       showDisabledServices: Boolean(settingsData.showDisabledServices),
@@ -550,6 +587,9 @@ class EditSettingsScreen extends Component<
 
     const requiredRestartKeys = [
       'webRTCIPHandlingPolicy',
+      // Hardware acceleration and the Chromium switches are read at the start
+      'enableGPUAcceleration',
+      ...COMMAND_LINE_TOGGLES.map(toggle => toggle.setting),
       'searchEngine',
       'enableSpellchecking',
       'spellcheckerLanguage',
@@ -1379,6 +1419,60 @@ class EditSettingsScreen extends Component<
             DEFAULT_APP_SETTINGS.enableGPUAcceleration,
           ),
           default: DEFAULT_APP_SETTINGS.enableGPUAcceleration,
+          type: 'checkbox',
+        },
+        gpuIgnoreBlocklist: {
+          label: intl.formatMessage(messages.gpuIgnoreBlocklist),
+          value: ifUndefined<boolean>(
+            settings.all.app.gpuIgnoreBlocklist,
+            DEFAULT_APP_SETTINGS.gpuIgnoreBlocklist,
+          ),
+          default: DEFAULT_APP_SETTINGS.gpuIgnoreBlocklist,
+          type: 'checkbox',
+        },
+        gpuDisableDriverBugWorkarounds: {
+          label: intl.formatMessage(messages.gpuDisableDriverBugWorkarounds),
+          value: ifUndefined<boolean>(
+            settings.all.app.gpuDisableDriverBugWorkarounds,
+            DEFAULT_APP_SETTINGS.gpuDisableDriverBugWorkarounds,
+          ),
+          default: DEFAULT_APP_SETTINGS.gpuDisableDriverBugWorkarounds,
+          type: 'checkbox',
+        },
+        gpuRasterization: {
+          label: intl.formatMessage(messages.gpuRasterization),
+          value: ifUndefined<boolean>(
+            settings.all.app.gpuRasterization,
+            DEFAULT_APP_SETTINGS.gpuRasterization,
+          ),
+          default: DEFAULT_APP_SETTINGS.gpuRasterization,
+          type: 'checkbox',
+        },
+        gpuNativeMemoryBuffers: {
+          label: intl.formatMessage(messages.gpuNativeMemoryBuffers),
+          value: ifUndefined<boolean>(
+            settings.all.app.gpuNativeMemoryBuffers,
+            DEFAULT_APP_SETTINGS.gpuNativeMemoryBuffers,
+          ),
+          default: DEFAULT_APP_SETTINGS.gpuNativeMemoryBuffers,
+          type: 'checkbox',
+        },
+        gpuZeroCopy: {
+          label: intl.formatMessage(messages.gpuZeroCopy),
+          value: ifUndefined<boolean>(
+            settings.all.app.gpuZeroCopy,
+            DEFAULT_APP_SETTINGS.gpuZeroCopy,
+          ),
+          default: DEFAULT_APP_SETTINGS.gpuZeroCopy,
+          type: 'checkbox',
+        },
+        noBackgroundThrottling: {
+          label: intl.formatMessage(messages.noBackgroundThrottling),
+          value: ifUndefined<boolean>(
+            settings.all.app.noBackgroundThrottling,
+            DEFAULT_APP_SETTINGS.noBackgroundThrottling,
+          ),
+          default: DEFAULT_APP_SETTINGS.noBackgroundThrottling,
           type: 'checkbox',
         },
         enableGlobalHideShortcut: {
