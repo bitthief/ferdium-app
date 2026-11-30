@@ -31,7 +31,7 @@ import {
   extractRecipeArchive,
   isSafeRecipeId,
 } from '../../helpers/recipe-archive-helpers';
-import apiBase from '../apiBase';
+import apiBase, { isLocalServer } from '../apiBase';
 import {
   prepareAuthRequest,
   prepareLocalToken,
@@ -347,6 +347,10 @@ export default class ServerApi {
     if (apiBase() === SERVER_NOT_LOADED) {
       throw new Error('Server not loaded');
     }
+    // The local server has no feature flags (no such route: a 404 each start)
+    if (isLocalServer()) {
+      return {};
+    }
 
     const request = await sendAuthRequest(`${apiBase()}/features/default`);
     if (!request.ok) {
@@ -362,6 +366,9 @@ export default class ServerApi {
   async getFeatures() {
     if (apiBase() === SERVER_NOT_LOADED) {
       throw new Error('Server not loaded');
+    }
+    if (isLocalServer()) {
+      return {};
     }
 
     const request = await sendAuthRequest(`${apiBase()}/features`);

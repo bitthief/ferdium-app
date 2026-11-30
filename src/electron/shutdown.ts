@@ -27,6 +27,13 @@ export interface ShutdownOptions {
    * request that comes after that.
    */
   quit: (reason: string) => void;
+  /**
+   * The hard bound: armed when the shutdown starts, `exit` is called when the
+   * process is still there `exitAfterMs` later, whatever hangs (a step, the
+   * quit itself, a window that does not close). Both or neither.
+   */
+  exitAfterMs?: number;
+  exit?: () => void;
   log: (...args: unknown[]) => void;
 }
 
@@ -59,6 +66,14 @@ export const createShutdown = (options: ShutdownOptions): Shutdown => {
     state = 'flushing';
     reason = why;
     log('Shutdown requested:', why);
+
+    const { exit, exitAfterMs } = options;
+    if (exit && exitAfterMs !== undefined) {
+      setTimeout(() => {
+        log('Shutdown did not end the app in time, exiting');
+        exit();
+      }, exitAfterMs);
+    }
 
     for (const step of options.flushSync) {
       try {

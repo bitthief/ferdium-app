@@ -65,6 +65,7 @@ import globalMessages from '../i18n/globalMessages';
 import { acceleratorString, ifUndefined } from '../jsUtils';
 import type Service from '../models/Service';
 import type { RealStores } from '../stores';
+import { withoutHiddenItems } from './menuTemplate';
 
 export const menuItems = defineMessages({
   edit: {
@@ -716,8 +717,10 @@ class FranzMenu implements StoresProps {
   }
 
   get template(): any {
+    // The title bar on Windows does not know `visible`: hidden items are
+    // taken out here
     // @ts-expect-error
-    return fromJS(this.currentTemplate).toJS();
+    return withoutHiddenItems(fromJS(this.currentTemplate).toJS());
   }
 
   getOsName(): string {

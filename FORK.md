@@ -28,15 +28,51 @@ licence. Upstream's name and logo belong to the Ferdium project.
   code 0 when none runs. The end of the operating system session, a termination signal and a close sent to the
   window from outside (`taskkill` without `/F`) go the same way: the window state is saved at once, then within
   three seconds the sessions are flushed and the internal server is stopped and its database closed (the app waits
-  for the close), then the app quits. At the end of a Windows session only the first step is reliable: Windows may
-  end the process before the flush and the close are through. The window state is also saved a second after every
-  move or resize, so it does not depend on the end either.
+  for the close), then the app quits. Every quit, the user's own from the menu or the tray too, has a hard bound:
+  when the app is still running eight seconds after the shutdown began (three for those steps, five to quit), the
+  process exits. That bound is a timer in the main process, so it cannot cut through a main process that does not run
+  its timers at all. At the end of a Windows session only the first step is reliable: Windows may end the process
+  before the flush and the close are through. The window state is also saved a second after every move or resize, so
+  it does not depend on the end either.
 - **Internal server.** It listens on `127.0.0.1` only and answers only requests addressed to that host and port.
 - **Supply chain.** Every workflow action is pinned to a commit SHA; Dependabot updates actions, npm packages and the
   recipes submodule; CodeQL, dependency review, OpenSSF Scorecard, gitleaks on new commits and a report-only
   `pnpm audit` run in CI.
 - **Upstream sync.** `sync-upstream.yml` opens a pull request each week when upstream's `develop` or the recipes
   repository has moved on. Nothing is merged automatically.
+
+## Changes in 7.2.6
+
+The first four fix what the first real use of 7.2.5 showed; the first three are in upstream as well (as of the fork's
+base).
+
+- **No spin when the output is gone.** Started by a script whose output is a pipe that ends (a logon script that
+  starts the apps inline, `wsb exec`) or from a console that closes, the main process ran a full core from its next
+  write to stdout or stderr on and did not take a quit: the write failed, the stream's 'error' event became an
+  uncaught exception, and the app's own handler logged it to the same stream, and so on. Standard output and error
+  now take their own write errors and, after the first, drop what is written to them, and the exception handler
+  cannot recurse. Started with a console of its own, or with no output at all, the app was not affected. An app
+  without such a handler (Hamsket has none) gets Electron's default, which does not write to the stream again.
+- **The keep-loaded marker of a workspace** is stored at most once. Each save of a workspace with "Keep this workspace
+  loaded" on added it once more to the workspace's service list (and into the edit form's own list); a list read from
+  the server is cleaned of the extra copies, and the stored list is written clean at its next save. Real service ids
+  are not touched.
+- **Doubled entries in the Windows title bar menu.** "Activate next service" and "Activate previous service" are each
+  in the menu twice, one entry per shortcut, one of them hidden. The title bar drawn on Windows does not know the
+  `visible` key and showed both; hidden items are now left out of its copy of the menu. The application menu itself
+  is unchanged, so the shortcuts behave as in 7.2.5.
+- **No feature requests to the internal server.** It has no feature flags; the two requests for them ended in a 404
+  at every start.
+- **GPU switches.** The main process adds the Chromium switches the Hamsket launcher passes, so they apply however
+  the executable is started: `ignore-gpu-blocklist` (Hamsket's `ignore-gpu-blacklist` under Chromium's current
+  name), `disable-gpu-driver-bug-workarounds`, `enable-gpu-rasterization` and `enable-native-gpu-memory-buffers`
+  (`src/electron/gpuSwitches.ts`). None is added when hardware acceleration is off in the settings or `--disable-gpu`
+  is given, and none over a switch given on the command line (or its opposite, `--disable-gpu-rasterization`).
+  `ignore-gpu-blocklist` uses the GPU where Chromium's list marks the driver unsafe: a driver crash or a rendering
+  fault is the price, and turning hardware acceleration off in the settings is the way back.
+- **Quit has a hard bound for every way out** (see "Ending the app from outside"); before, only a quit from outside
+  the app had one, armed after the shutdown steps. It is a safety net: no hang of the user's own quit is known
+  without the console spin above.
 
 ## How releases are built
 
