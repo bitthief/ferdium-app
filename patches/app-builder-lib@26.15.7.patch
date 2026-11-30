@@ -1,0 +1,51 @@
+diff --git a/out/node-module-collector/pnpmNodeModulesCollector.js b/out/node-module-collector/pnpmNodeModulesCollector.js
+index 8853912..07aa4fa 100644
+--- a/out/node-module-collector/pnpmNodeModulesCollector.js
++++ b/out/node-module-collector/pnpmNodeModulesCollector.js
+@@ -141,6 +141,22 @@ class PnpmNodeModulesCollector extends nodeModulesCollector_1.NodeModulesCollect
+         this.productionGraph[dependencyId] = { dependencies: collectedDependencies };
+     }
+     async collectAllDependencies(_tree, _appPackageName) {
++        // Fork patch: `pnpm list` expands a package once per path and marks every later occurrence as
++        // deduped. When that one expansion sits under an npm alias (e.g. `string-width-cjs` for
++        // string-width@4.2.3), the real name is only ever seen deduped and was dropped from the app.
++        // Index the expanded nodes by path so a deduped node can be collected under its own name.
++        this.expandedByPath = new Map();
++        const indexExpanded = (tree) => {
++            for (const value of [...Object.values(tree.dependencies || {}), ...Object.values(tree.optionalDependencies || {})]) {
++                if (!(value.dedupedDependenciesCount > 0) && value.path != null && !this.expandedByPath.has(value.path)) {
++                    this.expandedByPath.set(value.path, value);
++                }
++                indexExpanded(value);
++            }
++        };
++        for (const root of this.allWorkspacePackages) {
++            indexExpanded(root);
++        }
+         for (const root of this.allWorkspacePackages) {
+             await this.collectDepsRecursively(root);
+         }
+@@ -148,15 +164,20 @@ class PnpmNodeModulesCollector extends nodeModulesCollector_1.NodeModulesCollect
+     async collectDepsRecursively(tree) {
+         const visit = async (key, value) => {
+             var _a, _b;
+-            if (((_a = value === null || value === void 0 ? void 0 : value.dedupedDependenciesCount) !== null && _a !== void 0 ? _a : 0) > 0) {
+-                return;
+-            }
+             const id = `${key}@${value.version}`;
+             // The pnpm list output can include the same `name@version` thousands of times across a
+             // deep workspace; without this guard we re-resolve and re-recurse each occurrence.
+             if (this.collectedDeps.has(id)) {
+                 return;
+             }
++            if (((_a = value === null || value === void 0 ? void 0 : value.dedupedDependenciesCount) !== null && _a !== void 0 ? _a : 0) > 0) {
++                // Fork patch: not collected under this name yet, so take the expanded node of the same path.
++                const expanded = this.expandedByPath.get(value.path);
++                if (expanded == null) {
++                    return;
++                }
++                value = expanded;
++            }
+             this.collectedDeps.add(id);
+             const pkg = await this.locateFromDepOrRoot(key, value.path, value.version);
+             this.allDependencies.set(id, { ...value, path: (_b = pkg === null || pkg === void 0 ? void 0 : pkg.packageDir) !== null && _b !== void 0 ? _b : value.path });

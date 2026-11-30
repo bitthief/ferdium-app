@@ -139,6 +139,35 @@ export const removeServicePartitionDirectory = (
   }
 };
 
+// The sandboxes list (config/sandboxes.json). `undefined` when the file is
+// missing or does not hold a list (a fresh profile, or a profile restored
+// without it): the caller then has nothing to compare partitions against and
+// must not treat any of them as orphaned.
+export const readSandboxesFile = <T = unknown>(): T[] | undefined => {
+  const sandboxesFile = userDataPath('config', 'sandboxes.json');
+  if (!pathExistsSync(sandboxesFile)) {
+    return undefined;
+  }
+
+  try {
+    const data = readJsonSync(sandboxesFile);
+    return Array.isArray(data) ? data : undefined;
+  } catch (error) {
+    debug('Unable to read the sandboxes file', error);
+    return undefined;
+  }
+};
+
+// Names of the sandbox partition directories; empty when the Partitions
+// directory does not exist yet.
+export const getSandboxPartitionDirectories = (): string[] => {
+  const partitionsDirectory = getServicePartitionsDirectory();
+  if (!pathExistsSync(partitionsDirectory)) {
+    return [];
+  }
+  return readdirSync(partitionsDirectory).filter(n => n.startsWith('sandbox-'));
+};
+
 export async function getServiceIdsFromPartitions(): Promise<string[]> {
   const files = readdirSync(getServicePartitionsDirectory());
   return files.filter(n => n !== '__chrome_extension');

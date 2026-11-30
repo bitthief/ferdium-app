@@ -44,7 +44,10 @@ const namedMiddleware = {};
 | control over request lifecycle.
 |
 */
-const serverMiddleware = ['Adonis/Middleware/Static'];
+const serverMiddleware = [
+  'App/Middleware/OnlyLoopback',
+  'Adonis/Middleware/Static',
+];
 
 Server.registerGlobal(globalMiddleware)
   .registerNamed(namedMiddleware)

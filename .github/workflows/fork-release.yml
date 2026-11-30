@@ -216,6 +216,11 @@ jobs:
           # shellcheck disable=SC2086 # TARGETS is a list of electron-builder arguments
           pnpm build --publish never $TARGETS \
             -c.publish.provider=github -c.publish.owner="$OWNER" -c.publish.repo="$REPO"
+      # Release 7.2.4 shipped without node_modules/string-width: sqlite3 never loaded and every database route gave 500.
+      # Static check of every packaged app.asar, and a real in-memory database in the app built for this runner.
+      - name: Check that the packaged app loads its database driver
+        shell: bash
+        run: node scripts/smoke-packaged-db.js out
       - name: Check that the updater points at this repository
         shell: bash
         run: |

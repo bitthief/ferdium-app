@@ -19,7 +19,9 @@ jest.mock('../../src/preload-safe-debug', () => mockPreloadSafeDebug);
 const fsExtra = jest.requireMock('fs-extra') as typeof import('fs-extra');
 const {
   cleanupPendingServicePartitionDirectories,
+  getSandboxPartitionDirectories,
   getServicePartitionsDirectory,
+  readSandboxesFile,
   removeServicePartitionDirectory,
 } = jest.requireActual(
   '../../src/helpers/service-helpers',
@@ -27,6 +29,7 @@ const {
 
 const mockedPathExistsSync = jest.mocked(fsExtra.pathExistsSync);
 const mockedReadJsonSync = jest.mocked(fsExtra.readJsonSync);
+const mockedReaddirSync = jest.mocked(fsExtra.readdirSync);
 const mockedRemoveSync = jest.mocked(fsExtra.removeSync);
 const mockedWriteJsonSync = jest.mocked(fsExtra.writeJsonSync);
 
@@ -36,6 +39,7 @@ describe('service_helpers', () => {
   beforeEach(() => {
     mockedPathExistsSync.mockReset();
     mockedReadJsonSync.mockReset();
+    mockedReaddirSync.mockReset();
     mockedRemoveSync.mockReset();
     mockedWriteJsonSync.mockReset();
     mockedPathExistsSync.mockReturnValue(false);
@@ -130,5 +134,46 @@ describe('service_helpers', () => {
     expect(mockedWriteJsonSync).toHaveBeenCalledWith(pendingRemovalsFile, [
       'service-abc123',
     ]);
+  });
+
+  it('reads no sandboxes list when the file is missing', () => {
+    expect(readSandboxesFile()).toBeUndefined();
+    expect(mockedReadJsonSync).not.toHaveBeenCalled();
+  });
+
+  it('reads the sandboxes list from config/sandboxes.json', () => {
+    const sandboxes = [{ id: 'abc', name: 'Work', services: [] }];
+    mockedPathExistsSync.mockReturnValue(true);
+    mockedReadJsonSync.mockReturnValue(sandboxes);
+
+    expect(readSandboxesFile()).toEqual(sandboxes);
+    expect(mockedReadJsonSync).toHaveBeenCalledWith('config/sandboxes.json');
+  });
+
+  it('reads no sandboxes list from a file that is unreadable or not a list', () => {
+    mockedPathExistsSync.mockReturnValue(true);
+    mockedReadJsonSync.mockReturnValueOnce({});
+    expect(readSandboxesFile()).toBeUndefined();
+
+    mockedReadJsonSync.mockImplementationOnce(() => {
+      throw new SyntaxError('Unexpected end of JSON input');
+    });
+    expect(readSandboxesFile()).toBeUndefined();
+  });
+
+  it('lists no sandbox partitions when the Partitions directory is missing', () => {
+    expect(getSandboxPartitionDirectories()).toEqual([]);
+    expect(mockedReaddirSync).not.toHaveBeenCalled();
+  });
+
+  it('lists only the sandbox partitions', () => {
+    mockedPathExistsSync.mockReturnValue(true);
+    mockedReaddirSync.mockReturnValue([
+      'service-abc123',
+      'sandbox-abc',
+      '__chrome_extension',
+    ] as never);
+
+    expect(getSandboxPartitionDirectories()).toEqual(['sandbox-abc']);
   });
 });

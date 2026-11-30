@@ -3,7 +3,7 @@ import { createServer } from 'node:net';
 import { type BrowserWindow, ipcMain } from 'electron';
 import { LOCAL_HOSTNAME, LOCAL_PORT } from '../../config';
 import { userDataPath } from '../../environment-remote';
-import { server } from '../../internal-server/start';
+import { server, stopServer } from '../../internal-server/start';
 
 const debug = require('../../preload-safe-debug')('Ferdium:LocalServer');
 
@@ -28,6 +28,9 @@ let localServerStarted = false;
 let port = LOCAL_PORT;
 let token = '';
 
+// Part of the app's shutdown: the server stops, the database is closed
+export const stopLocalServer = (): Promise<void> => stopServer();
+
 export default (params: { mainWindow: BrowserWindow }) => {
   ipcMain.on('startLocalServer', () => {
     (async () => {
@@ -41,7 +44,7 @@ export default (params: { mainWindow: BrowserWindow }) => {
         token = randomBytes(256 / 8).toString('base64url');
         debug(
           'Starting local server at',
-          `http://localhost:${port}/token/${token}`,
+          `http://${LOCAL_HOSTNAME}:${port}/token/${token}`,
         );
         await server(userDataPath(), port, token);
         localServerStarted = true;

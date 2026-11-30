@@ -217,6 +217,10 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: false
         run: pnpm build --publish never
         shell: bash
+      - name: Check that the packaged app loads its database driver (scripts/smoke-packaged-db.js)
+        if: ${{ github.repository != 'ferdium/ferdium-app' || (env.GIT_BRANCH_NAME != 'nightly' && env.GIT_BRANCH_NAME != 'release') }}
+        run: node scripts/smoke-packaged-db.js out
+        shell: bash
       - name: Upload the unsigned check build (fork only)
         continue-on-error: true # an artifact-service hiccup must not fail a build that passed
         if: ${{ github.repository != 'ferdium/ferdium-app' && github.event_name != 'pull_request' }}
@@ -344,6 +348,10 @@ jobs:
           CSC_IDENTITY_AUTO_DISCOVERY: false
         run: pnpm build --publish never
         shell: bash
+      - name: Check that the packaged app loads its database driver (scripts/smoke-packaged-db.js)
+        if: ${{ github.repository != 'ferdium/ferdium-app' || (env.GIT_BRANCH_NAME != 'nightly' && env.GIT_BRANCH_NAME != 'release') }}
+        run: node scripts/smoke-packaged-db.js out
+        shell: bash
       - name: Upload the unsigned check build (fork only)
         continue-on-error: true # an artifact-service hiccup must not fail a build that passed
         if: ${{ github.repository != 'ferdium/ferdium-app' && github.event_name != 'pull_request' }}
@@ -444,6 +452,10 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
         run: pnpm build --publish never
+        shell: bash
+      - name: Check that the packaged app loads its database driver (scripts/smoke-packaged-db.js)
+        if: ${{ github.repository != 'ferdium/ferdium-app' || (env.GIT_BRANCH_NAME != 'nightly' && env.GIT_BRANCH_NAME != 'release') }}
+        run: node scripts/smoke-packaged-db.js out
         shell: bash
       - name: Upload the unsigned check build (fork only)
         continue-on-error: true # an artifact-service hiccup must not fail a build that passed

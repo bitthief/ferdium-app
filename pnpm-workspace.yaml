@@ -38,3 +38,9 @@ allowBuilds:
   sqlite3: true
 
 optimisticRepeatInstall: false
+
+# electron-builder's pnpm collector dropped packages that `pnpm list` expands only under an npm alias
+# (string-width@4.2.3 as string-width-cjs): the packaged app could not load sqlite3. Remove with the
+# electron-builder release that fixes it; scripts/smoke-packaged-db.js guards the result either way.
+patchedDependencies:
+  app-builder-lib@26.15.7: patches/app-builder-lib@26.15.7.patch

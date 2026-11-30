@@ -35,6 +35,9 @@ export const needsToken = (): boolean => {
   );
 };
 
+// The local server: no account, the data stays on this device
+export const isLocalServer = needsToken;
+
 export const localServerToken = (): string | undefined => {
   return needsToken()
     ? (window as any).ferdium.stores.requests.localServerToken

@@ -1,19 +1,31 @@
 import { ipcRenderer } from 'electron';
 import jwt from 'jsonwebtoken';
-import { action, computed, makeObservable, observable } from 'mobx';
+import {
+  action,
+  computed,
+  makeObservable,
+  observable,
+  runInAction,
+  when,
+} from 'mobx';
 import localStorage from 'mobx-localstorage';
 import moment from 'moment';
 
 import type { Stores } from '../@types/stores.types';
 import type { Actions } from '../actions/lib/actions';
 import type { ApiInterface } from '../api';
-import { TODOS_PARTITION_ID } from '../config';
+import { LOCAL_SERVER, TODOS_PARTITION_ID } from '../config';
 import { isDevMode } from '../environment-remote';
+import { LOCAL_SERVER_CREDENTIALS } from '../helpers/serverless-helpers';
 import CachedRequest from './lib/CachedRequest';
 import Request from './lib/Request';
 import TypedStore from './lib/TypedStore';
 
 const debug = require('../preload-safe-debug')('Ferdium:UserStore');
+
+// How long the start waits for the local server before it shows the welcome
+// screen with its button
+const LOCAL_LOGIN_TIMEOUT = 15_000;
 
 // TODO: split stores into UserStore and AuthStore
 export default class UserStore extends TypedStore {
@@ -71,6 +83,9 @@ export default class UserStore extends TypedStore {
 
   @observable isLoggingOut: boolean = false;
 
+  // The app is signing in to its local server by itself (see setup)
+  @observable isLocalLoginPending: boolean = false;
+
   @observable id: string | null | undefined;
 
   @observable authToken: string | null =
@@ -118,6 +133,37 @@ export default class UserStore extends TypedStore {
   setup(): void {
     // Data migration
     this._migrateUserLocale();
+
+    this._loginToLocalServer();
+  }
+
+  // The local server has no accounts, so there is nothing to ask: the app
+  // signs in by itself, once per start, as soon as the server answers. After
+  // a logout or when the server does not come up, the welcome screen offers
+  // the same step as a button.
+  async _loginToLocalServer(): Promise<void> {
+    if (this.isLoggedIn) return;
+
+    runInAction(() => {
+      this.isLocalLoginPending = true;
+    });
+    try {
+      await when(
+        () =>
+          this.stores.settings.all.app.server === LOCAL_SERVER &&
+          Boolean(this.stores.requests.localServerToken),
+        { timeout: LOCAL_LOGIN_TIMEOUT },
+      );
+      if (!this.isLoggedIn) {
+        await this._login(LOCAL_SERVER_CREDENTIALS);
+      }
+    } catch (error) {
+      debug('No automatic login to the local server', error);
+    } finally {
+      runInAction(() => {
+        this.isLocalLoginPending = false;
+      });
+    }
   }
 
   // Routes

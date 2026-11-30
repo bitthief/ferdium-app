@@ -165,6 +165,9 @@ settings:
 overrides:
   usocket: _EXCLUDED_
 
+patchedDependencies:
+  app-builder-lib@26.15.7: 88ea4b3c0be3cb9ac36e65abbc4e29ec14607ef27493befd9b26721f9a5615f2
+
 importers:
 
   .:
@@ -10316,7 +10319,7 @@ snapshots:
       normalize-path: 3.0.0
       picomatch: 2.3.1
 
-  app-builder-lib@26.15.7(dmg-builder@26.15.7)(electron-builder-squirrel-windows@26.15.7)(supports-color@5.5.0):
+  app-builder-lib@26.15.7(patch_hash=88ea4b3c0be3cb9ac36e65abbc4e29ec14607ef27493befd9b26721f9a5615f2)(dmg-builder@26.15.7)(electron-builder-squirrel-windows@26.15.7)(supports-color@5.5.0):
     dependencies:
       '@electron/asar': 3.4.1
       '@electron/fuses': 1.8.0
@@ -11499,7 +11502,7 @@ snapshots:
 
   dmg-builder@26.15.7(electron-builder-squirrel-windows@26.15.7)(supports-color@5.5.0):
     dependencies:
-      app-builder-lib: 26.15.7(dmg-builder@26.15.7)(electron-builder-squirrel-windows@26.15.7)(supports-color@5.5.0)
+      app-builder-lib: 26.15.7(patch_hash=88ea4b3c0be3cb9ac36e65abbc4e29ec14607ef27493befd9b26721f9a5615f2)(dmg-builder@26.15.7)(electron-builder-squirrel-windows@26.15.7)(supports-color@5.5.0)
       builder-util: 26.15.3(supports-color@5.5.0)
       fs-extra: 10.1.0
       js-yaml: 4.1.0
@@ -11577,7 +11580,7 @@ snapshots:
 
   electron-builder-squirrel-windows@26.15.7(dmg-builder@26.15.7)(supports-color@5.5.0):
     dependencies:
-      app-builder-lib: 26.15.7(dmg-builder@26.15.7)(electron-builder-squirrel-windows@26.15.7)(supports-color@5.5.0)
+      app-builder-lib: 26.15.7(patch_hash=88ea4b3c0be3cb9ac36e65abbc4e29ec14607ef27493befd9b26721f9a5615f2)(dmg-builder@26.15.7)(electron-builder-squirrel-windows@26.15.7)(supports-color@5.5.0)
       builder-util: 26.15.3(supports-color@5.5.0)
       electron-winstaller: 5.4.0(supports-color@5.5.0)
     transitivePeerDependencies:
@@ -11586,7 +11589,7 @@ snapshots:
 
   electron-builder@26.15.7(electron-builder-squirrel-windows@26.15.7)(supports-color@5.5.0):
     dependencies:
-      app-builder-lib: 26.15.7(dmg-builder@26.15.7)(electron-builder-squirrel-windows@26.15.7)(supports-color@5.5.0)
+      app-builder-lib: 26.15.7(patch_hash=88ea4b3c0be3cb9ac36e65abbc4e29ec14607ef27493befd9b26721f9a5615f2)(dmg-builder@26.15.7)(electron-builder-squirrel-windows@26.15.7)(supports-color@5.5.0)
       builder-util: 26.15.3(supports-color@5.5.0)
       builder-util-runtime: 9.7.0(supports-color@5.5.0)
       chalk: 4.1.2
