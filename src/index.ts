@@ -51,7 +51,7 @@ import handleDeepLink, { getDeepLinkFromArgs } from './electron/deepLinking';
 // eslint-disable-next-line import/no-cycle
 import ipcApi from './electron/ipc-api';
 import { stopLocalServer } from './electron/ipc-api/localServer';
-import { gpuSwitchesToAppend } from './electron/gpuSwitches';
+import { commandLineSwitchesToAppend } from './electron/gpuSwitches';
 import { installPermissionHandlers } from './electron/permissionHandlers';
 import { popupWindowOptions } from './electron/popupWindowOptions';
 import {
@@ -333,10 +333,13 @@ if (!isGPUAccelerationEnabled) {
   app.disableHardwareAcceleration();
 }
 
-// The fork's GPU switches (src/electron/gpuSwitches.ts), only with hardware
-// acceleration on and never over a switch given on the command line
-for (const name of gpuSwitchesToAppend({
+// The fork's Chromium switches as the settings turn them on
+// (src/electron/gpuSwitches.ts): the GPU ones only with hardware acceleration
+// on, and never over a switch given on the command line
+for (const name of commandLineSwitchesToAppend({
   hardwareAcceleration: isGPUAccelerationEnabled,
+  isOn: setting =>
+    Boolean(retrieveSettingValue(setting, DEFAULT_APP_SETTINGS[setting])),
   hasSwitch: switchName => app.commandLine.hasSwitch(switchName),
 })) {
   app.commandLine.appendSwitch(name);

@@ -16,6 +16,7 @@ import {
   getDevRecipeDirectory,
   getRecipeDirectory,
 } from '../helpers/recipe-helpers';
+import { moveDisplayedEntry } from '../helpers/reorder-helpers';
 import matchRoute from '../helpers/routing-helpers';
 import { isInTimeframe } from '../helpers/schedule-helpers';
 import { SPELLCHECKER_LOCALES } from '../i18n/languages';
@@ -1086,24 +1087,24 @@ export default class ServicesStore extends TypedStore {
   }
 
   @action _reorderService({ oldIndex, newIndex }) {
-    const { showDisabledServices } = this.stores.settings.all.app;
-    const oldEnabledSortIndex = showDisabledServices
-      ? oldIndex
-      : this.all.indexOf(this.enabled[oldIndex]);
-    const newEnabledSortIndex = showDisabledServices
-      ? newIndex
-      : this.all.indexOf(this.enabled[newIndex]);
-
-    this.all.splice(
-      newEnabledSortIndex,
-      0,
-      this.all.splice(oldEnabledSortIndex, 1)[0],
+    // The indices count the tabs shown (allDisplayed), which leave out the
+    // disabled services when they are hidden: map them onto the full list
+    const reordered = moveDisplayedEntry(
+      this.all,
+      this.allDisplayed,
+      oldIndex,
+      newIndex,
     );
+    if (!reordered) {
+      return;
+    }
+
+    // Shown at once; the patch below is applied a tick later
+    this.all.splice(0, this.all.length, ...reordered);
 
     const services = {};
-    // TODO: simplify this
-    for (const [index] of this.all.entries()) {
-      services[this.all[index].id] = index;
+    for (const [index, service] of reordered.entries()) {
+      services[service.id] = index;
     }
 
     this.reorderServicesRequest.execute(services);

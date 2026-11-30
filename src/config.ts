@@ -611,6 +611,14 @@ export const DEFAULT_APP_SETTINGS = {
   beta: false,
   isAppMuted: false,
   enableGPUAcceleration: true,
+  // Chromium switches (src/electron/gpuSwitches.ts), read at the start: the
+  // GPU ones only count with enableGPUAcceleration on
+  gpuIgnoreBlocklist: true,
+  gpuDisableDriverBugWorkarounds: true,
+  gpuRasterization: true,
+  gpuNativeMemoryBuffers: true,
+  gpuZeroCopy: false,
+  noBackgroundThrottling: false,
   enableGlobalHideShortcut: false,
 
   // Ferdium specific options

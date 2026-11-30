@@ -42,6 +42,35 @@ function buildStoreWithActiveService(active: unknown) {
   return store;
 }
 
+// No workspace active: the tab bar shows all services, or only the
+// enabled ones when the disabled services are hidden
+function buildReorderStore(showDisabledServices: boolean) {
+  const all = [
+    { id: 'inoreader', isEnabled: true, order: 0 },
+    { id: 'whatsapp-business', isEnabled: false, order: 1 },
+    { id: 'chatgpt', isEnabled: true, order: 2 },
+    { id: 'claude', isEnabled: true, order: 3 },
+    { id: 'telegram', isEnabled: false, order: 4 },
+    { id: 'dragos.d', isEnabled: true, order: 5 },
+  ];
+  const store = Object.create(ServicesStore.prototype) as ServicesStoreClass;
+  Object.defineProperty(store, 'all', { value: all });
+  Object.defineProperty(store, 'allDisplayed', {
+    value: showDisabledServices
+      ? [...all]
+      : all.filter(service => service.isEnabled),
+  });
+  const execute = jest.fn();
+  const patch = jest.fn();
+  Object.defineProperty(store, 'reorderServicesRequest', {
+    value: { execute },
+  });
+  Object.defineProperty(store, 'allServicesRequest', {
+    value: { patch },
+  });
+  return { store, all, execute, patch };
+}
+
 describe('ServicesStore', () => {
   it('clears UserAgent webview reference when detaching a service', () => {
     const store = Object.create(ServicesStore.prototype) as ServicesStoreClass;
@@ -145,6 +174,58 @@ describe('ServicesStore', () => {
       store._awake({ serviceId: 'service', automatic: true });
 
       expect(service.lastUsed).toBe(now);
+    });
+  });
+
+  describe('_reorderService', () => {
+    it('maps the tab indices past hidden disabled services', () => {
+      const { store, all, execute, patch } = buildReorderStore(false);
+
+      // dragos.d is the fourth tab shown (3), dropped on chatgpt's (1)
+      store._reorderService({ oldIndex: 3, newIndex: 1 });
+
+      const expected = {
+        inoreader: 0,
+        'whatsapp-business': 1,
+        'dragos.d': 2,
+        chatgpt: 3,
+        claude: 4,
+        telegram: 5,
+      };
+      expect(execute).toHaveBeenCalledWith(expected);
+      expect(all.map(service => service.id)).toStrictEqual(
+        Object.keys(expected),
+      );
+      // The patch writes the same order into the services' data
+      const data = all.map(service => ({ ...service }));
+      patch.mock.calls[0][0](data);
+      expect(data.map(service => [service.id, service.order])).toStrictEqual(
+        Object.entries(expected),
+      );
+    });
+
+    it('uses the indices as they are when the disabled services are shown', () => {
+      const { store, execute } = buildReorderStore(true);
+
+      store._reorderService({ oldIndex: 5, newIndex: 3 });
+
+      expect(execute).toHaveBeenCalledWith({
+        inoreader: 0,
+        'whatsapp-business': 1,
+        chatgpt: 2,
+        'dragos.d': 3,
+        claude: 4,
+        telegram: 5,
+      });
+    });
+
+    it('sends nothing for a drop in place', () => {
+      const { store, execute, patch } = buildReorderStore(false);
+
+      store._reorderService({ oldIndex: 2, newIndex: 2 });
+
+      expect(execute).not.toHaveBeenCalled();
+      expect(patch).not.toHaveBeenCalled();
     });
   });
 });
