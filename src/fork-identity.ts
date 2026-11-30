@@ -30,6 +30,13 @@ export const LICENSE_URL = `${REPOSITORY_URL}/blob/HEAD/LICENSE.md`;
 export const RECIPES_REPOSITORY_URL = `https://github.com/${identity.recipesRepository.owner}/${identity.recipesRepository.name}`;
 export const RECIPES_DEV_DOCS_URL = `${RECIPES_REPOSITORY_URL}/blob/HEAD/docs/integration.md`;
 
+// Update checks of the app itself (the release feed of the repository above).
+// Off: the app never asks the feed and shows no update controls; a new version
+// is installed from outside the app. Only `true` in fork-identity-data.json
+// switches them on.
+export const UPDATE_CHECKS_ENABLED: boolean =
+  (identity as { updateChecks?: boolean }).updateChecks === true;
+
 // The project this fork is based on, credited in the about section
 export const UPSTREAM_NAME: string = identity.upstream.name;
 export const UPSTREAM_URL: string = identity.upstream.url;

@@ -37,6 +37,7 @@ import {
   MAINTAINER,
   PRODUCT_NAME,
   REPOSITORY_URL,
+  UPDATE_CHECKS_ENABLED,
   UPSTREAM_NAME,
   UPSTREAM_URL,
 } from '../../../fork-identity';
@@ -507,6 +508,10 @@ class EditSettingsForm extends Component<IProps, IState> {
       serverURL,
       intl,
     } = this.props;
+
+    // Update controls exist only in a build with update checks
+    const showUpdateControls =
+      UPDATE_CHECKS_ENABLED && automaticUpdates && !isWinPortable;
 
     const installUpdateMessage = isSnap
       ? messages.updateAvailableSnap
@@ -1343,8 +1348,16 @@ class EditSettingsForm extends Component<IProps, IState> {
                   {intl.formatMessage(messages.sectionUpdates)}
                 </H2>
 
-                <Toggle {...form.$('automaticUpdates').bind()} />
-                {automaticUpdates && !isWinPortable && (
+                {!UPDATE_CHECKS_ENABLED && (
+                  <p>
+                    {intl.formatMessage(messages.currentVersion)}{' '}
+                    {ferdiumVersion}
+                  </p>
+                )}
+                {UPDATE_CHECKS_ENABLED && (
+                  <Toggle {...form.$('automaticUpdates').bind()} />
+                )}
+                {showUpdateControls && (
                   <>
                     <>
                       <div>
@@ -1428,15 +1441,16 @@ class EditSettingsForm extends Component<IProps, IState> {
                   </>
                 )}
                 <p className="settings__message">
-                  <Icon icon={mdiGithub} /> {PRODUCT_NAME} is a fork of{' '}
-                  <a href={UPSTREAM_URL} target="_blank" rel="noreferrer">
-                    {UPSTREAM_NAME}
-                  </a>{' '}
+                  <Icon icon={mdiGithub} /> This build of {PRODUCT_NAME} is
                   maintained by{' '}
                   <a href={REPOSITORY_URL} target="_blank" rel="noreferrer">
                     {MAINTAINER}
                   </a>
-                  . {UPSTREAM_NAME} is based on{' '}
+                  . It is a fork of{' '}
+                  <a href={UPSTREAM_URL} target="_blank" rel="noreferrer">
+                    {UPSTREAM_NAME}
+                  </a>
+                  , which is based on{' '}
                   <a
                     href={`${GITHUB_FRANZ_URL}/franz`}
                     target="_blank"

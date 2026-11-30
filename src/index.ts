@@ -4,11 +4,13 @@ import { EventEmitter } from 'node:events';
 import { join } from 'node:path';
 import {
   BrowserWindow,
+  type Session,
   app,
   desktopCapturer,
   dialog,
   globalShortcut,
   ipcMain,
+  screen,
   session,
 } from 'electron';
 
@@ -16,6 +18,7 @@ import { initialize } from 'electron-react-titlebar/main';
 import { setupWebAuthn } from 'electron-webauthn-linux';
 import windowStateKeeper from 'electron-window-state';
 import { emptyDirSync, ensureFileSync } from 'fs-extra';
+import { debounce } from 'lodash';
 import minimist from 'minimist';
 import ms from 'ms';
 import { enableWebContents, initializeRemote } from './electron-util';
@@ -23,11 +26,7 @@ import enforceMacOSAppLocation from './enforce-macos-app-location';
 
 initializeRemote();
 
-import {
-  DEFAULT_APP_SETTINGS,
-  DEFAULT_SHORTCUTS,
-  DEFAULT_WINDOW_OPTIONS,
-} from './config';
+import { DEFAULT_APP_SETTINGS, DEFAULT_SHORTCUTS } from './config';
 
 import { altKey, isLinux, isMac, isWindows } from './environment';
 import {
@@ -44,15 +43,26 @@ import handleDeepLink, { getDeepLinkFromArgs } from './electron/deepLinking';
 import './electron/exception';
 // eslint-disable-next-line import/no-cycle
 import ipcApi from './electron/ipc-api';
+import { stopLocalServer } from './electron/ipc-api/localServer';
 import { installPermissionHandlers } from './electron/permissionHandlers';
 import { popupWindowOptions } from './electron/popupWindowOptions';
+import {
+  WM_CLOSE,
+  WM_SYSCOMMAND,
+  createCloseOrigin,
+  createShutdown,
+  hasQuitSwitch,
+} from './electron/shutdown';
 import {
   hardenWebviewAttach,
   isAllowedMainWindowNavigation,
   isAllowedPopupUrl,
   isBlockedServiceNavigation,
 } from './electron/webviewGuards';
-import isPositionValid from './electron/windowUtils';
+import isPositionValid, {
+  defaultWindowBounds,
+  resolveWindowBounds,
+} from './electron/windowUtils';
 import { mainIpcHandler as basicAuthHandler } from './features/basicAuth';
 import DBus from './lib/DBus';
 import TrayIcon from './lib/Tray';
@@ -67,6 +77,16 @@ import { darkThemeGrayDarkest } from './themes/legacy';
 
 const debug = require('./preload-safe-debug')('Ferdium:App');
 
+// `--quit` is a message for a running instance (see the second-instance
+// handler): this process only delivers it. Asking for the single instance lock
+// hands the arguments to the instance that holds it; when nothing holds it,
+// nothing runs and there is nothing to quit. Either way this process ends here
+// with code 0, before it reads or writes the profile.
+if (hasQuitSwitch(process.argv)) {
+  app.requestSingleInstanceLock();
+  app.exit(0);
+}
+
 // Globally set useragent to fix user agent override in service workers
 debug('Set userAgent to ', userAgent());
 app.userAgentFallback = userAgent();
@@ -74,8 +94,84 @@ app.userAgentFallback = userAgent();
 // Keep a global reference of the window object, if you don't, the window will
 // be closed automatically when the JavaScript object is garbage collected.
 let mainWindow: BrowserWindow | undefined;
+let mainWindowState: windowStateKeeper.State | undefined;
 let willQuitApp = false;
 let overrideAppQuitForUpdate = false;
+
+// The size of the main window can never go below this
+const MAIN_WINDOW_MINIMUM = { width: 600, height: 500 };
+
+// Window state is written this long after the last move or resize
+const WINDOW_STATE_SAVE_DELAY = ms('1s');
+// Time the shutdown gives the steps that take time (server, sessions)
+const SHUTDOWN_FLUSH_TIMEOUT = ms('3s');
+// Time the app gets to quit by itself once a shutdown it did not choose is
+// through its steps; after that the process exits
+const SHUTDOWN_EXIT_TIMEOUT = ms('5s');
+
+// Every session the app created: their cookies and storage are flushed at
+// shutdown
+const knownSessions = new Set<Session>();
+
+const saveWindowState = (): void => {
+  if (
+    mainWindowState &&
+    mainWindow &&
+    !mainWindow.isDestroyed() &&
+    // A minimized window reports neither its bounds nor whether it was maximized
+    !mainWindow.isMinimized()
+  ) {
+    mainWindowState.saveState(mainWindow);
+  }
+};
+const saveWindowStateSoon = debounce(saveWindowState, WINDOW_STATE_SAVE_DELAY);
+
+const flushSessions = async (): Promise<void> => {
+  await Promise.all(
+    [...knownSessions].map(async knownSession => {
+      knownSession.flushStorageData();
+      await knownSession.cookies.flushStore();
+    }),
+  );
+};
+
+// A shutdown the user did not ask for in the app (`--quit`, the end of the OS
+// session, a signal, a close sent from outside) asks no question
+let quitWithoutAsking = false;
+
+// The one way out (src/electron/shutdown.ts). Settings are written when they
+// change (src/electron/Settings.ts), so what is left in memory is the window
+// state, the internal server with its database and what the sessions have not
+// written yet.
+const shutdown = createShutdown({
+  flushSync: [
+    () => {
+      saveWindowStateSoon.cancel();
+      saveWindowState();
+    },
+  ],
+  flushAsync: [stopLocalServer, flushSessions],
+  timeoutMs: SHUTDOWN_FLUSH_TIMEOUT,
+  quit: () => {
+    willQuitApp = true;
+    app.quit();
+    if (quitWithoutAsking) {
+      setTimeout(() => app.exit(0), SHUTDOWN_EXIT_TIMEOUT);
+    }
+  },
+  log: debug,
+});
+
+const requestShutdown = (reason: string): void => {
+  quitWithoutAsking = true;
+  willQuitApp = true;
+  shutdown.run(reason);
+};
+
+// Termination signals (SIGINT and SIGHUP also exist for a console on Windows)
+for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) {
+  process.on(signal, () => requestShutdown(signal));
+}
 
 // eslint-disable-next-line unicorn/prefer-event-target
 export const appEvents = new EventEmitter();
@@ -152,12 +248,25 @@ const liftSingleInstanceLock = retrieveSettingValue(
   DEFAULT_APP_SETTINGS.liftSingleInstanceLock,
 );
 
-// Force single window
-const gotTheLock = liftSingleInstanceLock
-  ? true
-  : app.requestSingleInstanceLock();
+// Force single window. With the lock lifted every instance runs, but the lock
+// is still asked for: the instance that holds it (the one started first) is
+// the one a `--quit` reaches.
+const gotTheLock = app.requestSingleInstanceLock() || liftSingleInstanceLock;
 if (gotTheLock) {
   app.on('second-instance', (_event, argv) => {
+    // `--quit` ends the app whatever the state of the window is: hidden, not
+    // loaded yet or not created yet. Nothing may hold it up.
+    if (hasQuitSwitch(argv)) {
+      debug('Quitting Ferdium via Task');
+      requestShutdown('quit-switch');
+      return;
+    }
+
+    if (liftSingleInstanceLock) {
+      // Another instance was started on purpose
+      return;
+    }
+
     // Someone tried to run a second instance, we should focus our window.
     if (mainWindow) {
       if (!mainWindow.isVisible()) {
@@ -181,20 +290,12 @@ if (gotTheLock) {
             // Needs to be delayed to not interfere with mainWindow.restore();
             setTimeout(() => {
               debug('Resetting windows via Task');
-              window.setPosition(
-                DEFAULT_WINDOW_OPTIONS.x + 100,
-                DEFAULT_WINDOW_OPTIONS.y + 100,
+              window.setBounds(
+                defaultWindowBounds(
+                  screen.getPrimaryDisplay().workArea,
+                  MAIN_WINDOW_MINIMUM,
+                ),
               );
-              window.setSize(
-                DEFAULT_WINDOW_OPTIONS.width,
-                DEFAULT_WINDOW_OPTIONS.height,
-              );
-            }, 1);
-          } else if (argv.includes('--quit')) {
-            // Needs to be delayed to not interfere with mainWindow.restore();
-            setTimeout(() => {
-              debug('Quitting Ferdium via Task');
-              app.quit();
             }, 1);
           }
         });
@@ -226,21 +327,29 @@ const webRTCIPHandlingPolicy = retrieveSettingValue(
   | 'default_public_and_private_interfaces';
 
 const createWindow = () => {
+  // Without a saved state the window takes most of the primary display
+  const defaultBounds = defaultWindowBounds(
+    screen.getPrimaryDisplay().workArea,
+    MAIN_WINDOW_MINIMUM,
+  );
+
   // Remember window size
-  const mainWindowState = windowStateKeeper({
-    defaultWidth: DEFAULT_WINDOW_OPTIONS.width,
-    defaultHeight: DEFAULT_WINDOW_OPTIONS.height,
+  const windowState = windowStateKeeper({
+    defaultWidth: defaultBounds.width,
+    defaultHeight: defaultBounds.height,
     maximize: true, // Automatically maximizes the window, if it was last closed maximized
     fullScreen: true, // Automatically restores the window to full screen, if it was last closed full screen
   });
+  mainWindowState = windowState;
 
-  let posX = mainWindowState.x || DEFAULT_WINDOW_OPTIONS.x;
-  let posY = mainWindowState.y || DEFAULT_WINDOW_OPTIONS.y;
-
-  if (!isPositionValid({ x: posX, y: posY })) {
-    debug('Window is out of screen bounds, resetting window');
-    posX = DEFAULT_WINDOW_OPTIONS.x;
-    posY = DEFAULT_WINDOW_OPTIONS.y;
+  // A state that is missing or lies outside every display gives the default
+  const windowBounds = resolveWindowBounds(
+    windowState,
+    defaultBounds,
+    isPositionValid,
+  );
+  if (windowBounds === defaultBounds) {
+    debug('No usable window state, using the default window bounds');
   }
 
   // Create the browser window.
@@ -264,12 +373,9 @@ const createWindow = () => {
   };
 
   mainWindow = new BrowserWindow({
-    x: posX,
-    y: posY,
-    width: mainWindowState.width,
-    height: mainWindowState.height,
-    minWidth: 600,
-    minHeight: 500,
+    ...windowBounds,
+    minWidth: MAIN_WINDOW_MINIMUM.width,
+    minHeight: MAIN_WINDOW_MINIMUM.height,
     show: false,
     titleBarStyle: isMac ? 'hidden' : 'default',
     frame: isLinux,
@@ -440,7 +546,42 @@ const createWindow = () => {
   dbus.start();
 
   // Manage Window State
-  mainWindowState.manage(mainWindow);
+  windowState.manage(mainWindow);
+
+  // The library writes the state when the window closes. A process that is
+  // killed never gets there, so the state is also written shortly after every
+  // change.
+  for (const windowEvent of [
+    'resize',
+    'move',
+    'maximize',
+    'unmaximize',
+    'enter-full-screen',
+    'leave-full-screen',
+  ]) {
+    (mainWindow as EventEmitter).on(windowEvent, saveWindowStateSoon);
+  }
+  mainWindow.on('closed', () => saveWindowStateSoon.cancel());
+
+  // The operating system ends the session (log off, shut down, restart, an
+  // installer through the Restart Manager). The question may still be
+  // cancelled, so it only saves; the end itself is a shutdown.
+  mainWindow.on('query-session-end', () => {
+    saveWindowStateSoon.cancel();
+    saveWindowState();
+  });
+  mainWindow.on('session-end', () => requestShutdown('session-end'));
+
+  // A close message sent to the window from outside (`taskkill` without /F,
+  // "End task") is a request to end the app, not the user closing the window:
+  // see createCloseOrigin.
+  const closeOrigin = createCloseOrigin();
+  if (isWindows) {
+    mainWindow.hookWindowMessage(WM_SYSCOMMAND, wParam =>
+      closeOrigin.systemCommand(wParam.readUInt32LE(0)),
+    );
+    mainWindow.hookWindowMessage(WM_CLOSE, () => closeOrigin.closeMessage());
+  }
 
   // and load the index.html of the app.
   mainWindow.loadURL(`file://${__dirname}/index.html`);
@@ -464,6 +605,15 @@ const createWindow = () => {
   // Emitted when the window is closed.
   mainWindow.on('close', e => {
     debug('Window: close window');
+    if (closeOrigin.consumeExternal() && !willQuitApp) {
+      // Not the user: end the app instead of keeping it in the background.
+      // The window stays until the shutdown is through.
+      debug('Window: close requested from outside the app');
+      e.preventDefault();
+      requestShutdown('window-close');
+      return;
+    }
+
     // Dereference the window object, usually you would store windows
     // in an array if your app supports multi windows, this is the time
     // when you should delete the corresponding element.
@@ -878,6 +1028,7 @@ const isSpellcheckingEnabled = Boolean(
   ),
 );
 app.on('session-created', createdSession => {
+  knownSessions.add(createdSession);
   createdSession.setSpellCheckerEnabled(isSpellcheckingEnabled);
 });
 
@@ -944,23 +1095,45 @@ appEvents.on('install-update', () => {
 });
 
 app.on('before-quit', event => {
+  // The shutdown is through (or an update installs, which quits by itself)
+  if (shutdown.state === 'done' || overrideAppQuitForUpdate) {
+    willQuitApp = true;
+    saveWindowStateSoon.flush();
+    return;
+  }
+
+  // The shutdown is under way and quits when it is through
+  if (shutdown.state === 'flushing') {
+    event.preventDefault();
+    return;
+  }
+
+  // The user quits (menu, tray, keyboard): the only case with a question,
+  // and only while there is a window to ask in
   const yesButtonIndex = 0;
   let selection = yesButtonIndex;
   if (
+    mainWindow &&
+    !mainWindow.isDestroyed() &&
     retrieveSettingValue('confirmOnQuit', DEFAULT_APP_SETTINGS.confirmOnQuit)
   ) {
-    selection = dialog.showMessageBoxSync(mainWindow!, {
+    selection = dialog.showMessageBoxSync(mainWindow, {
       type: 'question',
       message: 'Quit',
       detail: 'Do you really want to quit Ferdium?',
       buttons: ['Yes', 'No'],
     });
   }
+  event.preventDefault();
   if (selection === yesButtonIndex) {
     willQuitApp = true;
-  } else {
-    event.preventDefault();
+    shutdown.run('quit');
   }
+});
+
+app.on('will-quit', () => {
+  // Nothing is written after this point
+  saveWindowStateSoon.cancel();
 });
 
 app.on('activate', () => {

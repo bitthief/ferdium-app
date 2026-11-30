@@ -37,12 +37,25 @@ const messages = defineMessages({
     id: 'services.serverless',
     defaultMessage: 'Use Ferdium without an Account',
   },
+  continueButton: {
+    id: 'welcome.continueButton',
+    defaultMessage: 'Continue',
+  },
+  localServerInfo: {
+    id: 'welcome.localServerInfo',
+    defaultMessage: 'Your services and settings are kept on this device.',
+  },
+  changeServerLink: {
+    id: 'welcome.changeServer',
+    defaultMessage: 'Change server',
+  },
 });
 
 interface IProps extends Partial<StoresProps>, WrappedComponentProps {
   loginRoute: string;
   signupRoute: string;
   changeServerRoute: string;
+  isLocalLoginPending?: boolean;
   recipes: RecipePreview[];
 }
 
@@ -50,7 +63,13 @@ interface IProps extends Partial<StoresProps>, WrappedComponentProps {
 @observer
 class Welcome extends Component<IProps> {
   render(): ReactElement {
-    const { loginRoute, signupRoute, changeServerRoute, intl } = this.props;
+    const {
+      loginRoute,
+      signupRoute,
+      changeServerRoute,
+      isLocalLoginPending,
+      intl,
+    } = this.props;
     let { recipes } = this.props;
     recipes = shuffleArray<RecipePreview>(recipes);
     recipes.length = 8 * 2;
@@ -63,6 +82,9 @@ class Welcome extends Component<IProps> {
     // show sign-up and login once the user has picked a remote server.
     const isLocalServer =
       window['ferdium'].stores.settings.all.app.server === LOCAL_SERVER;
+    // While the app signs in to the local server by itself there is nothing
+    // to choose
+    const showChoices = !(isLocalServer && isLocalLoginPending);
 
     return (
       <div className="welcome">
@@ -77,14 +99,14 @@ class Welcome extends Component<IProps> {
           <H1>Ferdium</H1>
         </div>
         <div className="welcome__buttons">
-          {isLocalServer && (
+          {isLocalServer && showChoices && (
             <button
               type="button"
               className="button button__inverted"
               onClick={() => serverlessLogin(this.props.actions)}
               onKeyDown={noop}
             >
-              {intl.formatMessage(messages.serverless)}
+              {intl.formatMessage(messages.continueButton)}
             </button>
           )}
           {!isLocalServer && (
@@ -97,16 +119,26 @@ class Welcome extends Component<IProps> {
               </Link>
             </>
           )}
-          <div className="welcome__text__change-server">
-            <span>
-              {intl.formatMessage(messages.changeServerMessage, {
-                serverNameParse,
-              })}
-            </span>
-            <Link to={changeServerRoute} className="button__change-server">
-              <span>{intl.formatMessage(messages.changeServer)}</span>
-            </Link>
-          </div>
+          {showChoices && (
+            <div className="welcome__text__change-server">
+              <span>
+                {isLocalServer
+                  ? intl.formatMessage(messages.localServerInfo)
+                  : intl.formatMessage(messages.changeServerMessage, {
+                      serverNameParse,
+                    })}
+              </span>
+              <Link to={changeServerRoute} className="button__change-server">
+                <span>
+                  {intl.formatMessage(
+                    isLocalServer
+                      ? messages.changeServerLink
+                      : messages.changeServer,
+                  )}
+                </span>
+              </Link>
+            </div>
+          )}
           {!isLocalServer && (
             <>
               <hr

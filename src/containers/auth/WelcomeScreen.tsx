@@ -16,6 +16,7 @@ class WelcomeScreen extends Component<IProps> {
         loginRoute={user.loginRoute}
         signupRoute={user.signupRoute}
         changeServerRoute={user.changeServerRoute}
+        isLocalLoginPending={user.isLocalLoginPending}
         recipes={recipePreviews.featured}
       />
     );

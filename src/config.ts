@@ -10,7 +10,9 @@ export const DEFAULT_ACCENT_COLOR = '#7367F0';
 
 export const CHECK_INTERVAL = ms('1h'); // How often should we perform checks
 
-export const LOCAL_HOSTNAME = 'localhost';
+// The internal server binds and is addressed by the IPv4 loopback literal:
+// 'localhost' resolves to ::1 first on some systems.
+export const LOCAL_HOSTNAME = '127.0.0.1';
 export const LOCAL_PORT = 46_569;
 export const LOCAL_API = 'http://localhost:3000';
 export const DEV_FRANZ_API = 'https://dev.franzinfra.com';

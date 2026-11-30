@@ -18,9 +18,18 @@ licence. Upstream's name and logo belong to the Ferdium project.
   secret. Upstream's nightly version-bump job, its branch publishing and the winget, Homebrew, Reddit, tagging and
   stale-issue workflows are guarded to `ferdium/ferdium-app`, so they do not run here.
 - **Releases.** `fork-release.yml` builds a release from a pushed tag `v<version>` and publishes it in this
-  repository: installers, the in-app updater's metadata (installed copies update from this fork's releases),
-  `SHA256SUMS`, a chocolatey package and winget manifests. See [packaging/README.md](packaging/README.md) for the asset
-  names and the install options.
+  repository: installers, the in-app updater's metadata, `SHA256SUMS`, a chocolatey package and winget manifests. See
+  [packaging/README.md](packaging/README.md) for the asset names and the install options.
+- **No update checks.** The app does not ask the release feed and shows no update controls: `updateChecks` in
+  `src/fork-identity-data.json` is `false`. A new version is installed from outside the app (chocolatey, winget, the
+  installer). Set it to `true` before a build to get the in-app updater back, which then updates from this
+  fork's releases.
+- **Ending the app from outside.** `Ferdium --quit` ends the running instance without a question and exits with
+  code 0 when none runs. The end of the operating system session, a termination signal and a close sent to the
+  window from outside (`taskkill` without `/F`) go the same way: the window state is saved, the sessions are flushed,
+  the internal server and its database are closed, then the app quits. The window state is also saved a second
+  after every move or resize.
+- **Internal server.** It listens on `127.0.0.1` only and answers only requests addressed to that host and port.
 - **Supply chain.** Every workflow action is pinned to a commit SHA; Dependabot updates actions, npm packages and the
   recipes submodule; CodeQL, dependency review, OpenSSF Scorecard, gitleaks on new commits and a report-only
   `pnpm audit` run in CI.

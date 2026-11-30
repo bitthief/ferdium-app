@@ -9,7 +9,7 @@ import {
 } from '@electron/remote';
 import AutoLaunch from 'auto-launch';
 import { ipcRenderer } from 'electron';
-import { readJsonSync, readdirSync, writeJsonSync } from 'fs-extra';
+import { readJsonSync, writeJsonSync } from 'fs-extra';
 import {
   action,
   computed,
@@ -36,10 +36,13 @@ import {
   ferdiumVersion,
   userDataPath,
 } from '../environment-remote';
+import { UPDATE_CHECKS_ENABLED } from '../fork-identity';
 import sleep from '../helpers/async-helpers';
 import { getLocale, getTranslatedText } from '../helpers/i18n-helpers';
 import {
+  getSandboxPartitionDirectories,
   getServiceIdsFromPartitions,
+  readSandboxesFile,
   removeServicePartitionDirectory,
 } from '../helpers/service-helpers';
 import { openExternalUrl } from '../helpers/url-helpers';
@@ -382,28 +385,29 @@ export default class AppStore extends TypedStore {
   }
 
   _initializeSandboxes() {
-    this._readSandboxes();
+    // Without a sandboxes file there is no list to compare against (a fresh
+    // profile, or one restored without the file): no partition is removed.
+    if (!this._readSandboxes()) {
+      return;
+    }
 
     // Check partitions of the sandboxes that no longer exist
-    const dir = readdirSync(userDataPath('Partitions'));
-    dir
-      .filter(d => d.startsWith('sandbox-'))
-      .forEach(d => {
-        if (
-          !this.sandboxServices.some(s =>
-            s.id.includes(d.replace('sandbox-', '')),
-          )
-        ) {
-          try {
-            removeServicePartitionDirectory(d);
-          } catch (error) {
-            console.error(
-              'Error while checking service partition directory -',
-              error,
-            );
-          }
+    getSandboxPartitionDirectories().forEach(d => {
+      if (
+        !this.sandboxServices.some(s =>
+          s.id.includes(d.replace('sandbox-', '')),
+        )
+      ) {
+        try {
+          removeServicePartitionDirectory(d);
+        } catch (error) {
+          console.error(
+            'Error while checking service partition directory -',
+            error,
+          );
         }
-      });
+      }
+    });
 
     // Check if services in sandboxes still exists, if so, remove their partitions (NOT WORKING!)
     // this.sandboxServices.forEach(sandbox => {
@@ -420,9 +424,11 @@ export default class AppStore extends TypedStore {
     // });
   }
 
-  _readSandboxes() {
-    const data = readJsonSync(userDataPath('config', 'sandboxes.json'));
-    this.sandboxServices = Array.isArray(data) ? data : [];
+  // Returns false when there is no usable sandboxes file
+  _readSandboxes(): boolean {
+    const data = readSandboxesFile<SandboxServices>();
+    this.sandboxServices = data ?? [];
+    return data !== undefined;
   }
 
   _writeSandboxes() {
@@ -577,6 +583,13 @@ export default class AppStore extends TypedStore {
   }
 
   @action _checkForUpdates() {
+    if (!UPDATE_CHECKS_ENABLED) {
+      // No update feed in this build. Recipes are only compared with the ones
+      // that came with the app, which needs no network.
+      this.actions.recipe.update();
+      return;
+    }
+
     if (this.isOnline && this.stores.settings.app.automaticUpdates) {
       debug('_checkForUpdates: sending event to autoUpdate:check');
       this.updateStatus = this.updateStatusTypes.CHECKING;

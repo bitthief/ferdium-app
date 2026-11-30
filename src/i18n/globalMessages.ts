@@ -5,6 +5,11 @@ export default defineMessages({
     id: 'global.api.unhealthy',
     defaultMessage: "Can't connect to {serverNameParse} online services",
   },
+  localAPIUnhealthy: {
+    id: 'global.api.unhealthyLocal',
+    defaultMessage:
+      'The data service of Ferdium on this device does not answer',
+  },
   notConnectedToTheInternet: {
     id: 'global.notConnectedToTheInternet',
     defaultMessage: 'You are not connected to the internet.',

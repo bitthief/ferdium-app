@@ -16,5 +16,6 @@
   "upstream": {
     "name": "Ferdium",
     "url": "https://github.com/ferdium/ferdium-app"
-  }
+  },
+  "updateChecks": false
 }

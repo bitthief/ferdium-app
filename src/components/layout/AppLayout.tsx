@@ -22,6 +22,7 @@ import ErrorBoundary from '../util/ErrorBoundary';
 import { isMac, isSnap, isWindows } from '../../environment';
 import Todos from '../../features/todos/containers/TodosScreen';
 import WorkspaceSwitchingIndicator from '../../features/workspaces/components/WorkspaceSwitchingIndicator';
+import { UPDATE_CHECKS_ENABLED } from '../../fork-identity';
 import AppUpdateInfoBar from '../AppUpdateInfoBar';
 import Icon from '../ui/icon';
 
@@ -182,7 +183,7 @@ class AppLayout extends Component<PropsWithChildren<IProps>, IState> {
                     {intl.formatMessage(messages.authRequestFailed)}
                   </InfoBar>
                 )}
-                {automaticUpdates &&
+                {(automaticUpdates || !UPDATE_CHECKS_ENABLED) &&
                   showServicesUpdatedInfoBar &&
                   this.state.shouldShowServicesUpdatedInfoBar && (
                     <InfoBar

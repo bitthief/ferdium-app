@@ -14,7 +14,12 @@ import osName from 'os-name';
 import { type IntlShape, defineMessages } from 'react-intl';
 import semver from 'semver';
 import type { StoresProps } from '../@types/ferdium-components.types';
-import { importExportURL, serverBase, serverName } from '../api/apiBase';
+import {
+  importExportURL,
+  isLocalServer,
+  serverBase,
+  serverName,
+} from '../api/apiBase';
 // @ts-expect-error Cannot find module '../buildInfo.json' or its corresponding type declarations.
 import { gitBranch, gitHashShort, timestamp } from '../buildInfo.json';
 import { CUSTOM_WEBSITE_RECIPE_ID, DEFAULT_SHORTCUTS } from '../config';
@@ -49,6 +54,7 @@ import {
   MAINTAINER,
   PRODUCT_NAME,
   REPOSITORY_URL,
+  UPDATE_CHECKS_ENABLED,
   UPSTREAM_NAME,
   UPSTREAM_URL,
 } from '../fork-identity';
@@ -927,7 +933,7 @@ class FranzMenu implements StoresProps {
         },
         {
           label: intl.formatMessage(menuItems.checkForUpdates),
-          visible: !locked,
+          visible: !locked && UPDATE_CHECKS_ENABLED,
           click: () => {
             this.actions.app.checkForUpdates();
           },
@@ -971,7 +977,9 @@ class FranzMenu implements StoresProps {
 
     const aboutAppDetails = [
       `Version: ${ferdiumVersion}`,
-      `Server: ${serverName()} Server`,
+      isLocalServer()
+        ? 'Server: none, the data is kept on this device'
+        : `Server: ${serverName()} Server`,
       `Electron: ${electronVersion}`,
       `Chrome: ${chromeVersion}`,
       `Node.js: ${nodeVersion}`,

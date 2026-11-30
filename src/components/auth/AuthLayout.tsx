@@ -9,7 +9,7 @@ import {
   cloneElement,
 } from 'react';
 import { type WrappedComponentProps, injectIntl } from 'react-intl';
-import { serverName } from '../../api/apiBase';
+import { isLocalServer, serverName } from '../../api/apiBase';
 import { isSnap, isWindows } from '../../environment';
 import { Component as PublishDebugInfo } from '../../features/publishDebugInfo';
 import { REPOSITORY_URL } from '../../fork-identity';
@@ -102,9 +102,11 @@ class AuthLayout extends Component<IProps, IState> {
               onClick={retryHealthCheck}
             >
               <Icon icon={mdiFlash} />
-              {intl.formatMessage(globalMessages.APIUnhealthy, {
-                serverNameParse,
-              })}
+              {isLocalServer()
+                ? intl.formatMessage(globalMessages.localAPIUnhealthy)
+                : intl.formatMessage(globalMessages.APIUnhealthy, {
+                    serverNameParse,
+                  })}
             </InfoBar>
           )}
           <div className="auth__layout">
