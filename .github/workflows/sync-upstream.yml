@@ -47,7 +47,7 @@ jobs:
       pull-requests: write   # open the pull request
     steps:
       - name: Check out the fork's branch
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.FORK_BRANCH }}
           fetch-depth: 0
@@ -128,7 +128,7 @@ jobs:
       pull-requests: write
     steps:
       - name: Check out the fork's branch (without submodules)
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ env.FORK_BRANCH }}
       - name: Compare the submodule with its repository's head and open the pull request
