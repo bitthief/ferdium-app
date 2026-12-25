@@ -1,4 +1,8 @@
-import tar from 'tar';
+import { createReadStream } from 'node:fs';
+import { Writable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { createGunzip } from 'node:zlib';
+import { extract, list } from 'tar';
 
 /**
  * Safe extraction of recipe archives (.tar.gz) downloaded from the recipe
@@ -64,9 +68,28 @@ const describe = (entryPath: string, reason: string): string =>
   `${JSON.stringify(entryPath)} (${reason})`;
 
 /**
- * Lists the archive first and refuses it if any entry is unsafe, then
- * extracts it without `preservePaths`, filtering with the same rule as a
- * second line of defence.
+ * Unpacks a gzip archive to nowhere and throws if it is damaged or cut short:
+ * zlib checks the length and the checksum at the end, tar does not always
+ * report them.
+ */
+const verifyGzip = async (archive: string): Promise<void> => {
+  try {
+    await pipeline(
+      createReadStream(archive),
+      createGunzip(),
+      new Writable({ write: (_chunk, _encoding, done) => done() }),
+    );
+  } catch (error) {
+    throw new UnsafeRecipeArchiveError(archive, [
+      `damaged gzip data: ${error instanceof Error ? error.message : error}`,
+    ]);
+  }
+};
+
+/**
+ * Checks a `.gz` archive as a whole, lists it and refuses it if any entry is
+ * unsafe, then extracts it without `preservePaths`, filtering with the same
+ * rule as a second line of defence.
  */
 export const extractRecipeArchive = async (
   archive: string,
@@ -75,9 +98,13 @@ export const extractRecipeArchive = async (
 ): Promise<void> => {
   const problems: string[] = [];
 
-  await tar.t({
+  if (archive.endsWith('.gz')) {
+    await verifyGzip(archive);
+  }
+
+  await list({
     file: archive,
-    onentry: entry => {
+    onEntry: entry => {
       const reason = unsafeArchiveEntryReason(entry.path, entry.type ?? '');
       if (reason) {
         problems.push(describe(entry.path, reason));
@@ -89,17 +116,14 @@ export const extractRecipeArchive = async (
     throw new UnsafeRecipeArchiveError(archive, problems);
   }
 
-  await tar.x({
+  await extract({
     file: archive,
     cwd: targetDirectory,
     preservePaths: false,
     unlink: true,
     preserveOwner: false,
     filter: (entryPath, entry) => {
-      // At runtime this is tar's ReadEntry, whose `type` is a name such as
-      // 'File' (the FileStat typing does not say so).
-      const type = String((entry as unknown as { type?: unknown }).type ?? '');
-      const reason = unsafeArchiveEntryReason(entryPath, type);
+      const reason = unsafeArchiveEntryReason(entryPath, entry.type ?? '');
       if (reason) {
         problems.push(describe(entryPath, reason));
         return false;
