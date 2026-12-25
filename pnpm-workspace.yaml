@@ -1,5 +1,10 @@
 overrides:
   usocket: _EXCLUDED_
+  # @superwf/mobx-react-router takes any path-to-regexp from 6 up; 6.3.0 is the fixed release of the line it was made for
+  'path-to-regexp@>=6': 6.3.0
+  # useragent's updater only, which the app never calls: the fixed releases of the same majors
+  'request>form-data': 2.5.7
+  'useragent>semver': 5.7.3
 
 peerDependencyRules:
   allowedVersions:
