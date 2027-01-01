@@ -5,6 +5,12 @@ overrides:
   # useragent's updater only, which the app never calls: the fixed releases of the same majors
   'request>form-data': 2.5.7
   'useragent>semver': 5.7.3
+  # one release for every package that may compile a native module: 8 and 10 come with make-fetch-happen, cacache
+  # and ip, which has no fixed release, and 13 is the first one made for tar 8
+  node-gyp: 13.2.0
+  # electron-builder and sqlite3's build script ask for 6 and 7, which get no more fixes; they create and extract
+  # files only, which works the same in 8
+  tar: 8.2.3
 
 peerDependencyRules:
   allowedVersions:
@@ -45,7 +51,7 @@ allowBuilds:
 optimisticRepeatInstall: false
 
 # electron-builder's pnpm collector dropped packages that `pnpm list` expands only under an npm alias
-# (string-width@4.2.3 as string-width-cjs): the packaged app could not load sqlite3. Remove with the
+# (string-width@4.2.3 as string-width-cjs): the packaged app could not load sqlite3 5.1.6. Remove with the
 # electron-builder release that fixes it; scripts/smoke-packaged-db.js guards the result either way.
 patchedDependencies:
   app-builder-lib@26.15.7: patches/app-builder-lib@26.15.7.patch

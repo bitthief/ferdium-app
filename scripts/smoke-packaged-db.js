@@ -6,14 +6,14 @@
  *
  * For every app.asar under the output folder (every OS and architecture built):
  *  1. static, any architecture: reads the asar index and resolves, the way Node does, every
- *     dependency of sqlite3 and of the packages it loads (node-pre-gyp, npmlog, gauge, wide-align,
- *     string-width, ...), checks the versions, and looks for the native node_sqlite3.node file;
+ *     dependency sqlite3 loads (bindings, ...), checks the versions, and looks for the native
+ *     node_sqlite3.node file;
  *  2. live, when the app matches this machine's architecture: starts the packaged executable with
  *     ELECTRON_RUN_AS_NODE=1 on this same file ("--probe"), which requires sqlite3 from
  *     resources/app.asar and runs a query on an in-memory database.
  *
  * Background: release 7.2.4 shipped without node_modules/string-width (the packager dropped it,
- * see patches/app-builder-lib@*.patch), so sqlite3 never loaded and every database route gave 500.
+ * see patches/app-builder-lib@*.patch), so sqlite3 5.1.6 never loaded and every database route gave 500.
  */
 const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
@@ -22,6 +22,8 @@ const path = require('node:path');
 
 const PROBE_TIMEOUT_MS = 60_000;
 const DRIVER = 'sqlite3';
+// Used when the driver is installed or compiled, never by the running app
+const INSTALL_ONLY = new Set(['node-addon-api', 'prebuild-install', 'tar']);
 
 const log = text => process.stdout.write(`${text}\n`);
 
@@ -37,11 +39,6 @@ function probe(asarPath) {
     fail('the probe must run in the packaged Electron binary');
   }
   const appRequire = createRequire(path.join(asarPath, 'package.json'));
-  const wideAlign = appRequire.resolve('wide-align/package.json');
-  log(
-    `  string-width for wide-align: ${createRequire(wideAlign).resolve('string-width')}`,
-  );
-
   const sqlite3 = appRequire(DRIVER);
   const db = new sqlite3.Database(':memory:', openError => {
     if (openError) fail(openError);
@@ -111,7 +108,10 @@ function checkStatic(asarPath) {
   const seen = new Set(start ? [start] : []);
   for (const dir of seen) {
     const { dependencies = {} } = asar.readJson(`${dir}/package.json`);
-    for (const [name, range] of Object.entries(dependencies)) {
+    const loaded = Object.entries(dependencies).filter(
+      ([name]) => dir !== start || !INSTALL_ONLY.has(name),
+    );
+    for (const [name, range] of loaded) {
       const found = resolveInAsar(asar, dir, name);
       if (found) {
         const { version } = asar.readJson(`${found}/package.json`);
