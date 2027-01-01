@@ -176,6 +176,8 @@ overrides:
   '@adonisjs/shield>uuid': 11.1.1
   enquirer>set-value: 2.0.1
   prompt-choices@3>set-value: 2.0.1
+  darkreader>@rollup/rollup-linux-x64-gnu: '-'
+  darkreader>@rollup/rollup-win32-x64-msvc: '-'
   dbus-next>xml2js: 0.6.2
   node-gyp: 13.2.0
   tar: 8.2.3
@@ -260,8 +262,8 @@ importers:
         specifier: 3.1.3
         version: 3.1.3
       darkreader:
-        specifier: 4.9.96
-        version: 4.9.96
+        specifier: 4.9.135
+        version: 4.9.135
       dbus-next:
         specifier: 0.10.2
         version: 0.10.2
@@ -3088,8 +3090,8 @@ packages:
     resolution: {integrity: sha512-wAV9QHOsNbwnWdNW2FYvE1P56wtgSbM+3SZcdGiWQILwVjACCXDCI3Ai8QlCjMDB8YK5zySiXZYBiwGmNY3lnw==}
     engines: {node: '>=12'}
 
-  darkreader@4.9.96:
-    resolution: {integrity: sha512-zda3BfSF9KRNee59pWZBMeblay0THGFPob9gf2UeUes8mIMM+bHKg0EyPTcSgHholyBwRAmpRMosmPl34YAoaA==}
+  darkreader@4.9.135:
+    resolution: {integrity: sha512-h/gmS/KzY8HgmsgOSFh7ssJnsC5ymuhIwZqxksPKCS1K400OUJyjDPZN1L2YIrzX+oezhVUNnCDZPfmPUvdJNA==}
 
   data-view-buffer@1.0.1:
     resolution: {integrity: sha512-0lht7OugA5x3iJLOWFhWK/5ehONdprk0ISXqVFn/NFrDu+cuc8iADFrGQz5BnRK7LLU3JmkbXSxaqX+/mXYtUA==}
@@ -5190,8 +5192,8 @@ packages:
   makeerror@1.0.12:
     resolution: {integrity: sha512-JmqCvUhmt43madlpFzG4BQzG2Z3m6tvQDNKdClZnO3VbIudJYmxsT0FNJMeiB2+JTSlTQTSbU8QdesVmwJcmLg==}
 
-  malevic@0.20.2:
-    resolution: {integrity: sha512-s44yEUyfDaONt7nPT7NDQ+Z2oAswErG70ok2Q95bJFh1Bdcn4dZQVMrLE02ZIjTtYfQ/LFOVxF+yB3bdGw/GtQ==}
+  malevic@0.20.3:
+    resolution: {integrity: sha512-DzUDSf5MkW0Bjrk7l5j6hIN4uxMRGLKmblKvZ84Nu3V5bwAu4tzYX7Mds5HM5Vk1oZaTIeEPFbHaUU1YSWwOnw==}
 
   map-stream@0.1.0:
     resolution: {integrity: sha512-CkYQrPYZfWnu/DAmVCpTSX/xHpKZ80eKh2lAkyA6AJTef6bW+6JpbQZN5rofum7da+SyN1bi5ctTm+lTfcCW3g==}
@@ -10383,9 +10385,9 @@ snapshots:
 
   dargs@8.1.0: {}
 
-  darkreader@4.9.96:
+  darkreader@4.9.135:
     dependencies:
-      malevic: 0.20.2
+      malevic: 0.20.3
 
   data-view-buffer@1.0.1:
     dependencies:
@@ -13054,7 +13056,7 @@ snapshots:
     dependencies:
       tmpl: 1.0.5
 
-  malevic@0.20.2: {}
+  malevic@0.20.3: {}
 
   map-stream@0.1.0: {}
 

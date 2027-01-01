@@ -6,7 +6,8 @@ import { join } from 'node:path';
 import {
   disable as disableDarkMode,
   enable as enableDarkMode,
-} from 'darkreader';
+  // eslint-disable-next-line import/extensions
+} from 'darkreader/darkreader.mjs';
 import { contextBridge, ipcRenderer } from 'electron';
 import { pathExistsSync, readFileSync } from 'fs-extra';
 import { noop } from 'lodash';
