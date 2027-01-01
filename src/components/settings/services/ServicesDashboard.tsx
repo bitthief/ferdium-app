@@ -6,7 +6,7 @@ import {
   defineMessages,
   injectIntl,
 } from 'react-intl';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import type Service from '../../../models/Service';
 import FAB from '../../ui/FAB';
 import Infobox from '../../ui/Infobox';

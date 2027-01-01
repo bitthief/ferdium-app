@@ -7,7 +7,7 @@ import {
 } from 'react-intl';
 
 import { mdiClose } from '@mdi/js';
-import { Outlet } from 'react-router-dom';
+import { Outlet } from 'react-router';
 import type { Actions } from '../../../actions/lib/actions';
 import { isEscapeKeyPress } from '../../../jsUtils';
 import Appear from '../../ui/effects/Appear';

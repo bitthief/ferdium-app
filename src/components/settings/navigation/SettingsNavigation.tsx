@@ -5,7 +5,7 @@ import {
   defineMessages,
   injectIntl,
 } from 'react-intl';
-import { NavLink } from 'react-router-dom';
+import { NavLink } from 'react-router';
 import type { StoresProps } from '../../../@types/ferdium-components.types';
 import { LIVE_FRANZ_API, LOCAL_SERVER } from '../../../config';
 import globalMessages from '../../../i18n/globalMessages';

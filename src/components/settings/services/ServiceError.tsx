@@ -5,7 +5,7 @@ import {
   defineMessages,
   injectIntl,
 } from 'react-intl';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import Infobox from '../../ui/Infobox';
 import Button from '../../ui/button';
 

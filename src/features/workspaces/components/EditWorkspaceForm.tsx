@@ -7,7 +7,7 @@ import {
   injectIntl,
 } from 'react-intl';
 import withStyles, { type WithStylesProps } from 'react-jss';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import Button from '../../../components/ui/button';
 import { H2 } from '../../../components/ui/headline';
 import Infobox from '../../../components/ui/infobox/index';

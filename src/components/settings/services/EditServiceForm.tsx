@@ -8,7 +8,7 @@ import {
   defineMessages,
   injectIntl,
 } from 'react-intl';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { isMac } from '../../../environment';
 import { normalizedUrl } from '../../../helpers/url-helpers';
 import globalMessages from '../../../i18n/globalMessages';
