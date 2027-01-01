@@ -13,6 +13,7 @@ overrides:
   'node-res>send': 0.19.2
   'node-cookie>cookie': 0.7.2
   'youch>cookie': 0.7.2
+  '@adonisjs/shield>uuid': 11.1.1
   'enquirer>set-value': 2.0.1
   'prompt-choices@3>set-value': 2.0.1
   # one release for every package that may compile a native module: 8 and 10 come with make-fetch-happen, cacache
