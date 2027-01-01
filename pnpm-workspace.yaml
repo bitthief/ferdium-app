@@ -2,9 +2,19 @@ overrides:
   usocket: _EXCLUDED_
   # @superwf/mobx-react-router takes any path-to-regexp from 6 up; 6.3.0 is the fixed release of the line it was made for
   'path-to-regexp@>=6': 6.3.0
-  # useragent's updater only, which the app never calls: the fixed releases of the same majors
-  'request>form-data': 2.5.7
+  # the packages of the internal server's framework, which gets no more releases:
+  # - left out, used only by useragent's updater and by knex's command line, which the app never calls
+  'useragent>request': '-'
+  'useragent>tmp': '-'
+  'knex>liftoff': '-'
+  # - fixed releases with the same calls
   'useragent>semver': 5.7.3
+  '@adonisjs/framework>path-to-regexp': 3.3.0
+  'node-res>send': 0.19.2
+  'node-cookie>cookie': 0.7.2
+  'youch>cookie': 0.7.2
+  'enquirer>set-value': 2.0.1
+  'prompt-choices@3>set-value': 2.0.1
   # one release for every package that may compile a native module: 8 and 10 come with make-fetch-happen, cacache
   # and ip, which has no fixed release, and 13 is the first one made for tar 8
   node-gyp: 13.2.0
@@ -24,16 +34,7 @@ peerDependencyRules:
 
 allowedDeprecatedVersions:
   kleur: 2.0.2
-  set-value: 1.0.0
-  request: 2.88.2
-  har-validator: 5.1.5
-  uuid: 3.4.0
   '@sinonjs/fake-timers': 10.2.0
-  '@npmcli/move-file': 1.1.2 || 2.0.1
-  source-map-resolve: 0.5.3
-  source-map-url: 0.4.1
-  resolve-url: 0.2.1
-  urix: 0.1.0
 allowBuilds:
   '@biomejs/biome': true
   '@parcel/watcher': true
