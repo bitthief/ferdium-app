@@ -78,6 +78,7 @@ module.exports = {
         '@eslint-react/no-complicated-conditional-rendering': 0,
         '@eslint-react/no-leaked-conditional-rendering': 0,
         '@eslint-react/hooks-extra/ensure-custom-hooks-using-other-hooks': 0,
+        '@eslint-react/hooks-extra/no-direct-set-state-in-use-effect': 0,
 
         // sonar
         'sonar/no-try-promise': 0,

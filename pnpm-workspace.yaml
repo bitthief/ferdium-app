@@ -30,6 +30,10 @@ overrides:
   # electron-builder and sqlite3's build script ask for 6 and 7, which get no more fixes; they create and extract
   # files only, which works the same in 8
   tar: 8.2.3
+  # development tools only
+  'ts-node>diff': 4.0.4
+  'external-editor>tmp': 0.2.7
+  'minimatch@9.0.3': 9.0.9
 
 peerDependencyRules:
   allowedVersions:
