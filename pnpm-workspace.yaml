@@ -16,6 +16,8 @@ overrides:
   '@adonisjs/shield>uuid': 11.1.1
   'enquirer>set-value': 2.0.1
   'prompt-choices@3>set-value': 2.0.1
+  # dbus-next (Linux) gets no more releases; it only parses and writes introspection data
+  'dbus-next>xml2js': 0.6.2
   # one release for every package that may compile a native module: 8 and 10 come with make-fetch-happen, cacache
   # and ip, which has no fixed release, and 13 is the first one made for tar 8
   node-gyp: 13.2.0
