@@ -1,7 +1,7 @@
 import { inject, observer } from 'mobx-react';
 import { Component, type ReactPortal } from 'react';
 import ReactDOM from 'react-dom';
-import { Outlet } from 'react-router-dom';
+import { Outlet } from 'react-router';
 
 import type { StoresProps } from '../../@types/ferdium-components.types';
 import Layout from '../../components/downloadManager/DownloadManagerLayout';

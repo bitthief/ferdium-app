@@ -5,7 +5,7 @@ import {
   defineMessages,
   injectIntl,
 } from 'react-intl';
-import type { Params } from 'react-router-dom';
+import type { Params } from 'react-router';
 import type { StoresProps } from '../../@types/ferdium-components.types';
 import type { FormFields } from '../../@types/mobx-form.types';
 import EditServiceForm from '../../components/settings/services/EditServiceForm';

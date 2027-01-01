@@ -6,7 +6,7 @@ import {
   injectIntl,
 } from 'react-intl';
 import { ThemeProvider } from 'react-jss';
-import { Outlet } from 'react-router-dom';
+import { Outlet } from 'react-router';
 import type { StoresProps } from '../../@types/ferdium-components.types';
 import AuthLayout from '../../components/auth/AuthLayout';
 import AppLoader from '../../components/ui/AppLoader';

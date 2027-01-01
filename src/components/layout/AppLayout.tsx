@@ -11,7 +11,7 @@ import {
 import injectSheet, { type WithStylesProps } from 'react-jss';
 
 import { mdiFlash, mdiPowerPlug } from '@mdi/js';
-import { Outlet } from 'react-router-dom';
+import { Outlet } from 'react-router';
 import { Component as BasicAuth } from '../../features/basicAuth';
 import { Component as PublishDebugInfo } from '../../features/publishDebugInfo';
 import { Component as QuickSwitch } from '../../features/quickSwitch';

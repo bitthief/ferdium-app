@@ -3,7 +3,7 @@ import { observer } from 'mobx-react';
 import { Component } from 'react';
 import { WrappedComponentProps, defineMessages, injectIntl } from 'react-intl';
 import withStyles, { WithStylesProps } from 'react-jss';
-import { NavLink } from 'react-router-dom';
+import { NavLink } from 'react-router';
 import { FERDIUM_SERVICE_REQUEST } from '../../../config';
 import RecipePreview from '../../../models/RecipePreview';
 import SearchInput from '../../ui/SearchInput';

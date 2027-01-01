@@ -1,5 +1,39 @@
 overrides:
   usocket: _EXCLUDED_
+  # @superwf/mobx-react-router takes any path-to-regexp from 6 up; 6.3.0 is the fixed release of the line it was made for
+  'path-to-regexp@>=6': 6.3.0
+  # the packages of the internal server's framework, which gets no more releases:
+  # - left out, used only by useragent's updater and by knex's command line, which the app never calls
+  'useragent>request': '-'
+  'useragent>tmp': '-'
+  'knex>liftoff': '-'
+  # - fixed releases with the same calls
+  'useragent>semver': 5.7.3
+  '@adonisjs/framework>path-to-regexp': 3.3.0
+  'node-res>send': 0.19.2
+  'node-cookie>cookie': 0.7.2
+  'youch>cookie': 0.7.2
+  '@adonisjs/shield>uuid': 11.1.1
+  'enquirer>set-value': 2.0.1
+  'prompt-choices@3>set-value': 2.0.1
+  # both ask for ~7.7
+  'electron-updater>semver': 7.8.6
+  'app-builder-lib>semver': 7.8.6
+  # Dark Reader's own build tools, not used by the library
+  'darkreader>@rollup/rollup-linux-x64-gnu': '-'
+  'darkreader>@rollup/rollup-win32-x64-msvc': '-'
+  # dbus-next (Linux) gets no more releases; it only parses and writes introspection data
+  'dbus-next>xml2js': 0.6.2
+  # one release for every package that may compile a native module: 8 and 10 come with make-fetch-happen, cacache
+  # and ip, which has no fixed release, and 13 is the first one made for tar 8
+  node-gyp: 13.2.0
+  # electron-builder and sqlite3's build script ask for 6 and 7, which get no more fixes; they create and extract
+  # files only, which works the same in 8
+  tar: 8.2.3
+  # development tools only
+  'ts-node>diff': 4.0.4
+  'external-editor>tmp': 0.2.7
+  'minimatch@9.0.3': 9.0.9
 
 peerDependencyRules:
   allowedVersions:
@@ -13,16 +47,7 @@ peerDependencyRules:
 
 allowedDeprecatedVersions:
   kleur: 2.0.2
-  set-value: 1.0.0
-  request: 2.88.2
-  har-validator: 5.1.5
-  uuid: 3.4.0
   '@sinonjs/fake-timers': 10.2.0
-  '@npmcli/move-file': 1.1.2 || 2.0.1
-  source-map-resolve: 0.5.3
-  source-map-url: 0.4.1
-  resolve-url: 0.2.1
-  urix: 0.1.0
 allowBuilds:
   '@biomejs/biome': true
   '@parcel/watcher': true
@@ -40,7 +65,7 @@ allowBuilds:
 optimisticRepeatInstall: false
 
 # electron-builder's pnpm collector dropped packages that `pnpm list` expands only under an npm alias
-# (string-width@4.2.3 as string-width-cjs): the packaged app could not load sqlite3. Remove with the
+# (string-width@4.2.3 as string-width-cjs): the packaged app could not load sqlite3 5.1.6. Remove with the
 # electron-builder release that fixes it; scripts/smoke-packaged-db.js guards the result either way.
 patchedDependencies:
   app-builder-lib@26.15.7: patches/app-builder-lib@26.15.7.patch

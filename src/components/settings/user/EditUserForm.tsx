@@ -11,7 +11,7 @@ import {
   defineMessages,
   injectIntl,
 } from 'react-intl';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import type Form from '../../../lib/Form';
 import Infobox from '../../ui/Infobox';
 import Radio from '../../ui/Radio';

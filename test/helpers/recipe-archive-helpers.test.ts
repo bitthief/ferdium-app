@@ -1,6 +1,13 @@
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { ensureDirSync, removeSync } from 'fs-extra';
 import {
   UnsafeRecipeArchiveError,
@@ -178,6 +185,55 @@ describe('recipe-archive-helpers', () => {
       await expect(extractRecipeArchive(archive, target)).rejects.toThrow(
         /Link/,
       );
+    });
+
+    describe('gzip', () => {
+      const recipe = gzipSync(
+        buildTar([
+          { path: 'package.json', content: '{"id":"demo"}' },
+          { path: 'webview.js', content: 'module.exports = () => {};' },
+        ]),
+      );
+
+      const writeGzip = (bytes: Buffer): string => {
+        const archive = join(workDirectory, 'recipe.tar.gz');
+        writeFileSync(archive, bytes);
+        return archive;
+      };
+
+      const changed = (position: number): Buffer => {
+        const bytes = Buffer.from(recipe);
+        bytes[position] = 255 - bytes[position];
+        return bytes;
+      };
+
+      it('extracts a whole archive', async () => {
+        await extractRecipeArchive(writeGzip(recipe), target);
+
+        expect(new Set(readdirSync(target))).toEqual(
+          new Set(['package.json', 'webview.js']),
+        );
+      });
+
+      it.each([
+        ['cut in the middle', recipe.subarray(0, recipe.length / 2)],
+        ['cut before the checksum', recipe.subarray(0, -8)],
+        ['cut in the last bytes', recipe.subarray(0, -1)],
+        ['empty', Buffer.alloc(0)],
+        ['with a changed first byte', changed(0)],
+        [
+          'with a changed byte in the data',
+          changed(Math.floor(recipe.length / 2)),
+        ],
+        ['with a changed checksum', changed(recipe.length - 8)],
+        ['with a changed length', changed(recipe.length - 1)],
+        ['without gzip at all', buildTar([{ path: 'a.js', content: 'x' }])],
+      ])('refuses an archive %s and writes nothing', async (_name, bytes) => {
+        await expect(
+          extractRecipeArchive(writeGzip(bytes), target),
+        ).rejects.toThrow(/damaged gzip data/);
+        expect(readdirSync(target)).toEqual([]);
+      });
     });
   });
 });

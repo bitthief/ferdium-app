@@ -1,7 +1,7 @@
 import { inject, observer } from 'mobx-react';
 import { Component, type ReactElement } from 'react';
 import { ThemeProvider } from 'react-jss';
-import { Outlet } from 'react-router-dom';
+import { Outlet } from 'react-router';
 
 import { ThemeProvider as MUIThemeProvider } from '@mui/material/styles';
 import type { StoresProps } from '../../@types/ferdium-components.types';

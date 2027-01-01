@@ -6,7 +6,7 @@ import {
   Navigate,
   Route,
   Routes,
-} from 'react-router-dom';
+} from 'react-router';
 import type { StoresProps } from './@types/ferdium-components.types';
 import type { Actions } from './actions/lib/actions';
 import AuthLayoutContainer from './containers/auth/AuthLayoutContainer';
@@ -53,8 +53,10 @@ class FerdiumRoutes extends Component<IProps> {
     const errorProps = { error: routeProps.stores.globalError.error || {} };
 
     return (
+      // The stores read the location at once, so the routes may not lag behind it
+      // in a transition
       // @ts-expect-error Fix me
-      <HistoryRouter history={history}>
+      <HistoryRouter history={history} useTransitions={false}>
         <Routes>
           <Route path="/auth" element={<AuthLayoutContainer {...routeProps} />}>
             <Route
